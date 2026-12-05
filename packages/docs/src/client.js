@@ -208,6 +208,13 @@ if (tocLinks.length) {
 	let frame = 0
 	let active = -1
 	let selectedByClick = -1
+	const sectionLinks = new Map(
+		[...document.querySelectorAll('.nav-sections a[href^="#"]')].map((link) => [
+			link.hash,
+			link,
+		])
+	)
+	let activeSection
 	const update = () => {
 		frame = 0
 		if (needsMeasure) {
@@ -237,6 +244,16 @@ if (tocLinks.length) {
 			tocLinks[active]?.removeAttribute("aria-current")
 			tocLinks[next]?.setAttribute("aria-current", "location")
 			active = next
+			// Sidebar sections list top-level headings only: mark the one containing this heading.
+			let section = next
+			while (section >= 0 && !sectionLinks.has(tocLinks[section].hash))
+				section -= 1
+			const target = sectionLinks.get(tocLinks[section]?.hash)
+			if (target !== activeSection) {
+				activeSection?.removeAttribute("aria-current")
+				target?.setAttribute("aria-current", "location")
+				activeSection = target
+			}
 		}
 	}
 	const schedule = () => {

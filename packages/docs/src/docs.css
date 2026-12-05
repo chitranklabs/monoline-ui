@@ -3924,3 +3924,59 @@ main[data-layout="reference"]
 		mask-image: none;
 	}
 }
+
+/* Sidebar links read as live text, not disabled; the current page carries weight. */
+.sidebar a {
+	color: color-mix(in oklab, var(--foreground) 76%, var(--background));
+}
+.sidebar a[aria-current="page"] {
+	color: var(--foreground);
+	font-weight: 550;
+}
+
+/* The current page's sections sit under it while the side table of contents is hidden. */
+.nav-sections ul {
+	margin: 0.125rem 0 0.375rem 0.85rem;
+	padding-inline-start: 0.5rem;
+	border-inline-start: 1px solid var(--border);
+}
+.sidebar .nav-sections a {
+	min-height: 1.75rem;
+	padding-block: 0.25rem;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.sidebar .nav-sections a:hover,
+.sidebar .nav-sections a[aria-current="location"] {
+	color: var(--foreground);
+	background: transparent;
+}
+.sidebar .nav-sections a[aria-current="location"]::before {
+	content: "";
+	position: absolute;
+	inset-block: 0.3rem;
+	inset-inline-start: calc(-0.5rem - 1px);
+	width: 2px;
+	border-radius: 1px;
+	background: var(--foreground);
+}
+.nav-sections:empty {
+	display: none;
+}
+@media (min-width: 75.001rem) {
+	.nav-sections {
+		display: none;
+	}
+}
+@media (min-width: 48.001rem) and (max-width: 75rem) {
+	.layout:has(.nav-sections:not(:empty)) .mobile-toc {
+		display: none;
+	}
+}
+@media (max-width: 48rem) {
+	.sidebar .nav-sections a {
+		min-height: 44px;
+		display: flex;
+		align-items: center;
+	}
+}

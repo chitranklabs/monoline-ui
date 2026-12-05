@@ -75,6 +75,19 @@ it("renders the same heading destinations in mobile and desktop contents without
 	)
 })
 
+it("lists only top-level sections in the sidebar slot", () => {
+	const html = shell(
+		'<h2 id="api">API</h2><h3 id="auth">Auth</h3><h2 id="faq">FAQ</h2>'
+	).replace(
+		"<article data-docs-article>",
+		'<nav><div class="nav-sections" data-docs-sidebar-toc></div></nav><article data-docs-article>'
+	)
+	const result = inspectRenderedPage(html, page)
+	expect(result.html).toContain(
+		'data-docs-sidebar-toc><ul><li><a href="#api">API</a></li><li><a href="#faq">FAQ</a></li></ul></div>'
+	)
+})
+
 it("preserves word boundaries after descriptions and component headings", () => {
 	const result = inspectRenderedPage(
 		shell('intro<h2 id="api">API</h2>component text'),
