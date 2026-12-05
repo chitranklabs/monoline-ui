@@ -339,6 +339,11 @@ it("renders referenced request bodies and response examples", () => {
 	expect(page.source).toContain("**201** ·")
 	expect(page.source).toContain("| `parent` | [Pet](/api/schemas/pet) | No |")
 	expect(page.metadata.badge).toBe("POST")
+	const overview = result.pages.find((page) => page.route === "/api")!
+	expect(overview.source).toContain("| Method | Operation | Path |")
+	expect(overview.source).toMatch(
+		/\| `POST` \| \[[^\]]+\]\(\/api\/operations\/[^)]+\) \| `\/[^`]+` \|/
+	)
 })
 
 it("distinguishes named component dictionaries and security requirements from schema fields", () => {

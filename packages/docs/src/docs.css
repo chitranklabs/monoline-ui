@@ -3883,3 +3883,44 @@ main[data-layout="reference"]
 	font-size: 0.9375rem;
 	color: var(--foreground);
 }
+
+/* A confident title and a lead that reads as one with it. */
+.page-header h1 {
+	font-size: clamp(2rem, 1.55rem + 1.6vw, 2.625rem);
+	font-weight: 700;
+	letter-spacing: -0.04em;
+	line-height: 1.08;
+	margin-bottom: 1rem;
+}
+.description {
+	max-width: 40rem;
+	font-size: 1.125rem;
+	line-height: 1.6;
+}
+@media (max-width: 48rem) {
+	.description {
+		font-size: 1.0625rem;
+	}
+}
+
+/* Every page of a layout starts at the same column, whatever its content width. */
+.layout:not(.without-toc) .page-content {
+	width: 100%;
+}
+
+/* Tabs that scroll on narrow screens fade at the edge, so the overflow is visible. */
+@media (max-width: 63.999rem) {
+	.header-inner > .section-bar .section-links {
+		padding-inline-end: 2rem;
+		mask-image: linear-gradient(
+			to right,
+			#000 calc(100% - 2.5rem),
+			transparent
+		);
+	}
+}
+@media (max-width: 63.999rem) and (forced-colors: active) {
+	.header-inner > .section-bar .section-links {
+		mask-image: none;
+	}
+}

@@ -376,6 +376,7 @@ export function generateOpenApi(
 	}
 	const groups = new Map<string, NavigationItem[]>()
 	const operations: NavigationItem[] = []
+	const operationRows: string[] = []
 	const identifiers = new Set<string>()
 	for (const path of Object.keys(paths).sort()) {
 		if (path.startsWith("x-")) continue
@@ -541,6 +542,9 @@ export function generateOpenApi(
 			)
 			const entry = { label: title, href: route }
 			operations.push(entry)
+			operationRows.push(
+				`| \`${method.toUpperCase()}\` | [${escape(title)}](${route}) | \`${path.replace(/[|`]/g, "")}\` |`
+			)
 			const tags = operation.tags
 			if (
 				tags !== undefined &&
@@ -565,7 +569,7 @@ export function generateOpenApi(
 	add(
 		base,
 		text(info.title),
-		`Version: ${escape(info.version)}\n\n## Operations\n\n${operations.map((entry) => `- [${escape(entry.label)}](${"href" in entry ? entry.href : ""})`).join("\n")}\n\n## Schemas\n\n${[...schemaRoutes].map(([name, route]) => `- [${escape(name)}](${route})`).join("\n")}`,
+		`Version: ${escape(info.version)}\n\n## Operations\n\n| Method | Operation | Path |\n| --- | --- | --- |\n${operationRows.join("\n")}\n\n## Schemas\n\n${[...schemaRoutes].map(([name, route]) => `- [${escape(name)}](${route})`).join("\n")}`,
 		text(info.description) || `${text(info.title)} API reference`
 	)
 	pages.sort((a, b) => a.route.localeCompare(b.route))
