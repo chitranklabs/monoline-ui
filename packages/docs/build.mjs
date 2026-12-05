@@ -23,9 +23,16 @@ execFileSync("tsc", ["-p", "tsconfig.build.json"], {
 })
 await mkdir(new URL("./dist/", import.meta.url), { recursive: true })
 await mkdir(new URL("./dist/components/", import.meta.url), { recursive: true })
+for (const name of ["docs.css", "theme-tokens.css"]) {
+	const source = await readFile(
+		new URL(`./src/${name}`, import.meta.url),
+		"utf8"
+	)
+	// No target: keep modern CSS such as light-dark() and nesting as authored.
+	const { code } = await transform(source, { loader: "css", minify: true })
+	await writeFile(new URL(`./dist/${name}`, import.meta.url), code)
+}
 for (const name of [
-	"docs.css",
-	"theme-tokens.css",
 	"dev-client.js",
 	"cli.js",
 	"astro-page.astro",
