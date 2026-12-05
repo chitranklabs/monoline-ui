@@ -76,6 +76,36 @@ export async function highlightCodeLines(code: string, language = "text") {
 	return lines
 }
 
+export interface CodeFenceOptions {
+	title?: string
+	highlights: Set<number>
+	lineNumbers: boolean
+}
+
+/**
+ * Read the fence options authors expect from other documentation tools:
+ * `title="file.ts"`, `{1,3-5}` and `showLineNumbers`.
+ */
+export function parseCodeFenceMeta(meta = ""): CodeFenceOptions {
+	const title = /(?:^|\s)(?:title|filename)=(?:"([^"]*)"|'([^']*)')/.exec(meta)
+	const highlights = new Set<number>()
+	for (const group of meta.matchAll(/\{([\d,\s-]+)\}/g))
+		for (const part of group[1]!.split(",")) {
+			const [start, end = start] = part
+				.trim()
+				.split("-")
+				.map((value) => Number(value.trim()))
+			if (!Number.isInteger(start) || !Number.isInteger(end)) continue
+			for (let line = start!; line <= end! && line - start! < 10_000; line++)
+				if (line > 0) highlights.add(line)
+		}
+	return {
+		title: (title?.[1] ?? title?.[2])?.trim() || undefined,
+		highlights,
+		lineNumbers: /(?:^|\s)(?:showLineNumbers|lineNumbers)(?=\s|$)/.test(meta),
+	}
+}
+
 /** Give fenced code the same decorative line structure as the CodeBlock component. */
 export async function highlightCodeBlock(
 	code: string,
@@ -114,16 +144,40 @@ export async function highlightCodeBlock(
 	visit(codeNode.children)
 	const trailing = code.endsWith("\n")
 	if (trailing && lines.length > 1) lines.pop()
+	const options = parseCodeFenceMeta(meta)
 	codeNode.children = lines.flatMap((children, index) => [
 		{
 			type: "element",
 			tagName: "span",
-			properties: { className: ["docs-code-line"], "data-line": index + 1 },
+			properties: {
+				className: ["docs-code-line"],
+				"data-line": index + 1,
+				...(options.highlights.has(index + 1)
+					? { "data-highlight": "true" }
+					: {}),
+			},
 			children,
 		} as Node,
 		...(index < lines.length - 1 || trailing
 			? [{ type: "text", value: "\n" } as Node]
 			: []),
 	])
-	return tree
+	if (options.lineNumbers && tree.type === "element")
+		tree.properties["data-line-numbers"] = "true"
+	if (!options.title) return tree
+	// The engine wraps this pre in .code-block, which gives CodeBlock's structure.
+	return {
+		type: "element",
+		tagName: "div",
+		properties: { className: ["docs-code-block"] },
+		children: [
+			{
+				type: "element",
+				tagName: "div",
+				properties: { className: ["docs-code-filename"] },
+				children: [{ type: "text", value: options.title }],
+			},
+			tree,
+		],
+	} as unknown as typeof tree
 }
