@@ -35,6 +35,16 @@ export function setupSearch(root = document) {
 	const trigger = root.querySelector(".search-trigger")
 	if (!dialog || !trigger || typeof dialog.showModal !== "function") return
 	trigger.hidden = false
+	const shortcut = trigger.querySelector("kbd")
+	if (
+		shortcut &&
+		!/Mac|iPhone|iPad/.test(
+			globalThis.navigator?.userAgentData?.platform ??
+				globalThis.navigator?.platform ??
+				""
+		)
+	)
+		shortcut.textContent = "Ctrl K"
 	const input = dialog.querySelector("input")
 	const status = dialog.querySelector('[role="status"]')
 	const results = dialog.querySelector("ul")
@@ -239,6 +249,14 @@ export function setupSearch(root = document) {
 		if (event.key === "Escape") {
 			event.preventDefault()
 			dialog.close()
+			return
+		}
+		if (event.key === "Enter" && root.activeElement === input) {
+			const first = results.querySelector("a")
+			if (first) {
+				event.preventDefault()
+				first.click()
+			}
 			return
 		}
 		if (!["ArrowDown", "ArrowUp"].includes(event.key)) return

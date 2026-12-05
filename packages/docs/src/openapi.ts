@@ -501,7 +501,7 @@ export function generateOpenApi(
 	add(
 		base,
 		text(info.title),
-		`${escape(info.description)}\n\nVersion: ${escape(info.version)}\n\n## Operations\n\n${operations.map((entry) => `- [${escape(entry.label)}](${"href" in entry ? entry.href : ""})`).join("\n")}\n\n## Schemas\n\n${[...schemaRoutes].map(([name, route]) => `- [${escape(name)}](${route})`).join("\n")}`,
+		`Version: ${escape(info.version)}\n\n## Operations\n\n${operations.map((entry) => `- [${escape(entry.label)}](${"href" in entry ? entry.href : ""})`).join("\n")}\n\n## Schemas\n\n${[...schemaRoutes].map(([name, route]) => `- [${escape(name)}](${route})`).join("\n")}`,
 		text(info.description) || `${text(info.title)} API reference`
 	)
 	pages.sort((a, b) => a.route.localeCompare(b.route))

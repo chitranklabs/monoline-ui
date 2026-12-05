@@ -107,6 +107,13 @@ const findTrail = (items, route, trail = []) => {
 const trail = findTrail(navigationItems, page.route) ?? [
 	{ label: page.metadata.navTitle ?? page.metadata.title, href: page.route },
 ]
+const breadcrumbRoot = activeSection
+	? { label: activeSection.label, href: activeSection.href }
+	: { label: "Docs", href: "/" }
+// The root crumb already links to the section's landing page.
+const crumbTrail = trail.filter(
+	(item) => !("href" in item && item.href === breadcrumbRoot.href)
+)
 const breadcrumbData =
 	structuredData && page.route !== "/"
 		? {
@@ -116,10 +123,10 @@ const breadcrumbData =
 					{
 						"@type": "ListItem",
 						position: 1,
-						name: "Docs",
-						item: new URL(href("/"), site.site).href,
+						name: breadcrumbRoot.label,
+						item: new URL(href(breadcrumbRoot.href), site.site).href,
 					},
-					...trail
+					...crumbTrail
 						.filter((item) => "href" in item)
 						.map((item, index) => ({
 							"@type": "ListItem",
@@ -477,26 +484,21 @@ const breadcrumbData =
 					<nav class="breadcrumbs" aria-label="Breadcrumb">
 						<ol>
 							<li>
-								<a href={href("/")}>Docs</a>
+								<a href={href(breadcrumbRoot.href)}>{breadcrumbRoot.label}</a>
 							</li>
-							{trail
-								.filter(
-									(item, itemIndex) =>
-										!(page.route === "/" && itemIndex === trail.length - 1)
-								)
-								.map((item, itemIndex) => (
-									<li
-										aria-current={
-											itemIndex === trail.length - 1 ? "page" : undefined
-										}
-									>
-										{"href" in item && item.href !== page.route ? (
-											<a href={href(item.href)}>{item.label}</a>
-										) : (
-											<span>{item.label}</span>
-										)}
-									</li>
-								))}
+							{crumbTrail.map((item, itemIndex) => (
+								<li
+									aria-current={
+										itemIndex === crumbTrail.length - 1 ? "page" : undefined
+									}
+								>
+									{"href" in item && item.href !== page.route ? (
+										<a href={href(item.href)}>{item.label}</a>
+									) : (
+										<span>{item.label}</span>
+									)}
+								</li>
+							))}
 						</ol>
 					</nav>
 					<header class="page-header">

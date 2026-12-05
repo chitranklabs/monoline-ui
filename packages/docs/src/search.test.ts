@@ -245,3 +245,27 @@ it("preserves correct highlighting offsets with Unicode ligatures and combining 
 	const textMark = dialog.querySelector("ul p mark")
 	expect(textMark?.textContent).toBe("deployment")
 })
+
+it("opens the first result when Enter is pressed in the search input", async () => {
+	vi.stubGlobal(
+		"fetch",
+		vi.fn().mockResolvedValue({ ok: true, json: async () => entries })
+	)
+	const { dialog, input, trigger } = mount()
+	trigger.click()
+	input.value = "packages"
+	input.dispatchEvent(new Event("input", { bubbles: true }))
+	await vi.waitFor(() =>
+		expect(dialog.querySelectorAll("ul a")).toHaveLength(2)
+	)
+	const opened = vi.fn((event: Event) => event.preventDefault())
+	dialog
+		.querySelector<HTMLAnchorElement>("ul a")!
+		.addEventListener("click", opened)
+	input.focus()
+	dialog.dispatchEvent(
+		new KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+	)
+	expect(opened).toHaveBeenCalledOnce()
+	expect(dialog.open).toBe(false)
+})

@@ -34,15 +34,27 @@ let restoreSidebarScroll = () => {}
 let saveSidebarScroll = () => {}
 if (sidebar) {
 	const storageKey = `monoline-docs-sidebar:${document.documentElement.dataset.base}:${sidebar.dataset.section}`
-	let saved = 0
+	let saved
 	try {
-		const value = Number(sessionStorage.getItem(storageKey))
-		if (Number.isFinite(value) && value >= 0) saved = value
+		const raw = sessionStorage.getItem(storageKey)
+		const value = Number(raw)
+		if (raw !== null && Number.isFinite(value) && value >= 0) saved = value
 	} catch {
 		/* Storage is optional. */
 	}
 	restoreSidebarScroll = () => {
-		;(sidebar.closest(".nav-dialog") ?? sidebar).scrollTop = saved
+		const scroller = sidebar.closest(".nav-dialog") ?? sidebar
+		if (saved !== undefined) {
+			scroller.scrollTop = saved
+			return
+		}
+		// First visit in this tab: reveal the current page without moving the window.
+		const current = sidebar.querySelector('[aria-current="page"]')
+		if (!current || !scroller.clientHeight) return
+		const offset =
+			current.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+		if (offset < 0 || offset > scroller.clientHeight - current.offsetHeight * 2)
+			scroller.scrollTop += offset - scroller.clientHeight / 3
 	}
 	restoreSidebarScroll()
 	saveSidebarScroll = () => {
