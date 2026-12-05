@@ -1373,6 +1373,8 @@ try {
 		await plain
 			.locator("main")
 			.getByRole("link", { name: "Pet", exact: true })
+			// The schema link also appears in field tables.
+			.first()
 			.click()
 		await expect(
 			plain.getByRole("heading", { name: "Pet", level: 1 })

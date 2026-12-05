@@ -3840,3 +3840,46 @@ body > footer nav a,
 .search-results li.search-subresult .search-title {
 	font-weight: 500;
 }
+
+/* HTTP method badges on generated API reference pages. */
+main[data-layout="reference"]
+	.page-kind:is(
+		[data-badge="GET"],
+		[data-badge="POST"],
+		[data-badge="PUT"],
+		[data-badge="PATCH"],
+		[data-badge="DELETE"],
+		[data-badge="HEAD"],
+		[data-badge="OPTIONS"],
+		[data-badge="TRACE"]
+	) {
+	--method: var(--muted-foreground);
+	border-color: color-mix(in srgb, var(--method) 35%, transparent);
+	border-radius: var(--radius-control);
+	background: color-mix(in srgb, var(--method) 12%, transparent);
+	/* Accent hues alone fail AA at badge size; pull the text toward the foreground. */
+	color: color-mix(in srgb, var(--method) 55%, var(--foreground));
+	font-family: var(--font-code);
+	letter-spacing: 0.04em;
+}
+main[data-layout="reference"] .page-kind[data-badge="GET"] {
+	--method: var(--callout-info-accent);
+}
+main[data-layout="reference"] .page-kind[data-badge="POST"] {
+	--method: var(--callout-tip-accent);
+}
+main[data-layout="reference"]
+	.page-kind:is([data-badge="PUT"], [data-badge="PATCH"]) {
+	--method: var(--callout-warn-accent);
+}
+main[data-layout="reference"] .page-kind[data-badge="DELETE"] {
+	--method: var(--destructive);
+}
+/* The description of an operation page is its path; show it as code. */
+main[data-layout="reference"]
+	.page-header:has(.page-kind[data-badge])
+	.description {
+	font-family: var(--font-code);
+	font-size: 0.9375rem;
+	color: var(--foreground);
+}

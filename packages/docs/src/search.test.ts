@@ -271,10 +271,14 @@ it("opens the first result when Enter is pressed in the search input", async () 
 })
 
 it("tolerates typos after exact matches and groups sections by page", () => {
+	type Entry = { url: string }
 	const { searchEntries, groupResults } = new Function(
 		"document",
 		`${source}; return { searchEntries, groupResults }`
-	)(document)
+	)(document) as {
+		searchEntries: (entries: Entry[], query: string) => Entry[]
+		groupResults: (entries: Entry[]) => Entry[]
+	}
 	const pages = [
 		{
 			title: "Deployment",

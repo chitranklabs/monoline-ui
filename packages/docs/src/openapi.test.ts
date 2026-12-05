@@ -336,7 +336,9 @@ it("renders referenced request bodies and response examples", () => {
 	expect(page.source).toContain("## Request body")
 	expect(page.source).toContain('"id": "sample"')
 	expect(page.source).toContain("--data '<REQUEST_BODY>'")
-	expect(page.source).toContain("### 201")
+	expect(page.source).toContain("**201** ·")
+	expect(page.source).toContain("| `parent` | [Pet](/api/schemas/pet) | No |")
+	expect(page.metadata.badge).toBe("POST")
 })
 
 it("distinguishes named component dictionaries and security requirements from schema fields", () => {

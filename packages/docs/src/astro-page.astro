@@ -503,7 +503,9 @@ const breadcrumbData =
 					</nav>
 					<header class="page-header">
 						{page.metadata.badge && (
-							<p class="page-kind">{page.metadata.badge}</p>
+							<p class="page-kind" data-badge={page.metadata.badge}>
+								{page.metadata.badge}
+							</p>
 						)}
 						<div class="page-title-row">
 							<h1>{page.metadata.title}</h1>
