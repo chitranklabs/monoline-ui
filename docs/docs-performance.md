@@ -36,6 +36,13 @@ The manual benchmark enforces these regression ceilings:
 | Optional counter island JavaScript | 90 KB gzip      |
 | In-process search p95              | 20 ms           |
 
+Shell JavaScript measured 5,888 bytes gzip on 2026-12-05, close to the ceiling;
+measure before adding client behavior.
+
+Hovering an internal link prerenders that page in browsers supporting speculation
+rules, or prefetches it elsewhere, so hosts see some requests for pages the
+reader never opens.
+
 Run benchmarks without concurrent workloads. These are local regression checks,
 not browser latency or hosting guarantees. The generated corpus repeats prose;
 measure representative content before promising larger-site performance.

@@ -31,8 +31,10 @@ the generated routes in its groups or sections. All generated pages join the sam
 manifest used for search, links and sitemap output. Deployment `base` and
 `cleanUrls` apply to these pages too. Preview watches the specification file.
 
-Parameters, request bodies, response media types, schemas and inline examples
-render as static text. Named component schemas link to their own pages; other
+The overview lists every operation in a table of method, page and path. Each
+operation page shows its method as a badge, parameters and schema fields as
+tables, and responses by status code. Parameters, request bodies, response media
+types, schemas and inline examples render as static text. Named component schemas link to their own pages; other
 local references expand to a maximum of six levels. Recursive schemas stop at a
 link or an expansion-limit note. Additional nesting and object limits protect
 builds from pathological documents. Descriptions are escaped text rather than
