@@ -3980,3 +3980,10 @@ main[data-layout="reference"]
 		align-items: center;
 	}
 }
+
+/* Wide reference pages start where guide pages do and grow to the right only. */
+.layout:not(.without-toc) main[data-layout="reference"] .page-content {
+	--reading-start: max(0px, (100% - 68ch) / 2);
+	width: min(var(--content-width), 100% - var(--reading-start));
+	margin-inline: var(--reading-start) 0;
+}

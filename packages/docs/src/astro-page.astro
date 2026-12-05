@@ -216,6 +216,27 @@ const breadcrumbData =
 			<script is:inline src={src} defer></script>
 		))}
 		<script src={`${site.base}client.js`} defer></script>
+		<script
+			is:inline
+			type="speculationrules"
+			set:html={JSON.stringify({
+				prerender: [
+					{
+						where: {
+							and: [
+								{ href_matches: `${site.base}*` },
+								{
+									not: {
+										selector_matches: "[download], [target], [rel~=nofollow]",
+									},
+								},
+							],
+						},
+						eagerness: "moderate",
+					},
+				],
+			}).replaceAll("<", "\\u003c")}
+		></script>
 	</head>
 	<body>
 		<a class="skip" href="#content">

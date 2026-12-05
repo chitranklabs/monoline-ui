@@ -425,3 +425,31 @@ document.querySelectorAll(".docs-preview-content").forEach((preview) => {
 	preview.addEventListener("auxclick", preventNavigation)
 	preview.addEventListener("submit", (event) => event.preventDefault())
 })
+
+// Browsers without speculation rules fetch a documentation page on hover or touch,
+// so the click loads it from cache.
+if (!HTMLScriptElement.supports?.("speculationrules")) {
+	const base = new URL(
+		document.documentElement.dataset.base || "/",
+		location.href
+	)
+	const fetched = new Set([location.pathname])
+	const prefetch = (event) => {
+		const link = event.target.closest?.("a[href]")
+		if (!link || link.target || link.hasAttribute("download")) return
+		const url = new URL(link.href, location.href)
+		if (
+			url.origin !== location.origin ||
+			!url.pathname.startsWith(base.pathname)
+		)
+			return
+		if (fetched.has(url.pathname)) return
+		fetched.add(url.pathname)
+		const hint = document.createElement("link")
+		hint.rel = "prefetch"
+		hint.href = url.pathname
+		document.head.append(hint)
+	}
+	document.addEventListener("pointerover", prefetch, { passive: true })
+	document.addEventListener("touchstart", prefetch, { passive: true })
+}
