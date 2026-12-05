@@ -259,6 +259,28 @@ const breadcrumbData =
 					)}
 					<span>{site.title}</span>
 				</a>
+				{site.navigation.sections.length > 0 && (
+					<div class="section-bar">
+						<nav class="section-links" aria-label="Documentation sections">
+							{site.navigation.sections.map((section) => (
+								<a
+									href={href(section.href)}
+									aria-current={section === activeSection ? "true" : undefined}
+								>
+									{section.icon && (
+										<span class="nav-icon" aria-hidden="true">
+											{section.icon}
+										</span>
+									)}
+									{section.label}
+									{section.badge && (
+										<span class="nav-badge">{section.badge}</span>
+									)}
+								</a>
+							))}
+						</nav>
+					</div>
+				)}
 				<div class="header-actions">
 					{site.primaryAction && (
 						<a class="primary-action" href={linkHref(site.primaryAction.href)}>
@@ -325,28 +347,6 @@ const breadcrumbData =
 					</button>
 				</div>
 			</div>
-			{site.navigation.sections.length > 0 && (
-				<div class="section-bar">
-					<nav class="section-links" aria-label="Documentation sections">
-						{site.navigation.sections.map((section) => (
-							<a
-								href={href(section.href)}
-								aria-current={section === activeSection ? "true" : undefined}
-							>
-								{section.icon && (
-									<span class="nav-icon" aria-hidden="true">
-										{section.icon}
-									</span>
-								)}
-								{section.label}
-								{section.badge && (
-									<span class="nav-badge">{section.badge}</span>
-								)}
-							</a>
-						))}
-					</nav>
-				</div>
-			)}
 		</header>
 		{!showSidebar && (site.primaryAction || site.headerLinks?.length > 0) && (
 			<nav
@@ -507,35 +507,11 @@ const breadcrumbData =
 						)}
 						<div class="page-title-row">
 							<h1>{page.metadata.title}</h1>
-							<div class="page-utility">
-								{page.markdownHref && (
-									<Button
-										variant="outline"
-										class="copy-markdown"
-										type="button"
-										data-markdown-url={page.markdownHref}
-										aria-label="Copy page as Markdown"
-										hidden
-									>
-										<svg
-											slot="leadingIcon"
-											viewBox="0 0 24 24"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="1.75"
-											aria-hidden="true"
-										>
-											<rect x="8" y="8" width="12" height="12" rx="2" />
-											<path d="M16 8V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4" />
-										</svg>
-										Copy Page
-									</Button>
-								)}
-								<span class="copy-markdown-status" role="status"></span>
-							</div>
 						</div>
 						{description && <p class="description">{description}</p>}
-						{(showUpdatedAt || page.metadata.tags?.length) && (
+						{(page.markdownHref ||
+							showUpdatedAt ||
+							page.metadata.tags?.length) && (
 							<div class="page-meta">
 								{showUpdatedAt && (
 									<time datetime={page.metadata.updatedAt}>
@@ -543,8 +519,25 @@ const breadcrumbData =
 									</time>
 								)}
 								{page.metadata.tags?.map((tag) => (
-									<span>{tag}</span>
+									<span class="page-tag">{tag}</span>
 								))}
+								{page.markdownHref && (
+									<div class="page-utility">
+										<button
+											class="copy-markdown"
+											type="button"
+											data-markdown-url={page.markdownHref}
+											aria-label="Copy page as Markdown"
+											hidden
+										>
+											Copy page
+										</button>
+										<a class="view-markdown" href={page.markdownHref}>
+											View as Markdown
+										</a>
+										<span class="copy-markdown-status" role="status"></span>
+									</div>
+								)}
 							</div>
 						)}
 					</header>

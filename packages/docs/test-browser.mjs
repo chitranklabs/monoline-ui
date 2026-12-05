@@ -668,7 +668,7 @@ try {
 					content: [".page-header", ".page-actions", ".pager"]
 						.filter((selector) => document.querySelector(selector))
 						.map(bounds),
-					separators: [".section-bar", "body > footer"].map(bounds),
+					separators: [".site-header", "body > footer"].map(bounds),
 					viewport: document.documentElement.clientWidth,
 				}
 			})
