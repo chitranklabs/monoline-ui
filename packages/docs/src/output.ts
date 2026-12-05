@@ -11,6 +11,7 @@ import {
 	unlink,
 	writeFile,
 } from "node:fs/promises"
+import { hostname } from "node:os"
 import {
 	basename,
 	dirname,
@@ -102,16 +103,7 @@ export async function publishFiles(
 	output = await canonicalPath(resolve(output))
 	const firstCreated = await mkdir(output, { recursive: true })
 	const lock = join(output, ".monoline-promotion")
-	try {
-		await mkdir(lock)
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "EEXIST")
-			throw new Error(
-				`Output promotion is locked: ${lock}. Another build may be running; inspect retained recovery files before removing a stale lock.`,
-				{ cause: error }
-			)
-		throw error
-	}
+	await acquireLock(output, lock)
 	let retainRecovery = false
 	let failed = false
 	let promotionError: unknown
@@ -123,7 +115,8 @@ export async function publishFiles(
 		failed = true
 		promotionError = error
 	}
-	if (!retainRecovery) {
+	if (retainRecovery) await writeOwner(lock, { retained: true }).catch(() => {})
+	else {
 		try {
 			await rm(lock, { recursive: true })
 			if (failed && firstCreated) {
@@ -151,6 +144,189 @@ export async function publishFiles(
 		}
 	}
 	if (failed) throw promotionError
+}
+
+const lockOwner = "owner.json"
+// A live promotion takes seconds; a lock older than this has no running owner.
+const ownerlessLockAge = 60_000
+const maximumLockAge = 60 * 60_000
+
+async function writeOwner(
+	lock: string,
+	extra: { retained?: boolean } = {}
+): Promise<void> {
+	await writeFile(
+		join(lock, lockOwner),
+		JSON.stringify({
+			pid: process.pid,
+			host: hostname(),
+			startedAt: Date.now(),
+			...extra,
+		})
+	)
+}
+
+function running(pid: number): boolean {
+	try {
+		process.kill(pid, 0)
+		return true
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "EPERM"
+	}
+}
+
+type LockState =
+	| { stale: true }
+	| { stale: false; reason: "running" | "retained"; detail: string }
+
+async function inspectLock(lock: string): Promise<LockState> {
+	let owner: unknown
+	try {
+		owner = JSON.parse(await readFile(join(lock, lockOwner), "utf8"))
+	} catch {
+		owner = undefined
+	}
+	if (
+		owner &&
+		typeof owner === "object" &&
+		typeof (owner as { pid?: unknown }).pid === "number" &&
+		typeof (owner as { startedAt?: unknown }).startedAt === "number"
+	) {
+		const { pid, host, startedAt, retained } = owner as {
+			pid: number
+			host?: unknown
+			startedAt: number
+			retained?: unknown
+		}
+		if (retained === true)
+			return { stale: false, reason: "retained", detail: "" }
+		if (host === hostname() && !running(pid)) return { stale: true }
+		if (Date.now() - startedAt > maximumLockAge) return { stale: true }
+		return {
+			stale: false,
+			reason: "running",
+			detail: ` by process ${pid}${typeof host === "string" ? ` on ${host}` : ""} since ${new Date(startedAt).toISOString()}`,
+		}
+	}
+	// Locks written before owners were recorded, or by a build killed right after creating one.
+	const { mtimeMs } = await lstat(lock)
+	if (Date.now() - mtimeMs > ownerlessLockAge) return { stale: true }
+	return { stale: false, reason: "running", detail: "" }
+}
+
+async function acquireLock(output: string, lock: string): Promise<void> {
+	for (let attempt = 0; ; attempt += 1) {
+		try {
+			await mkdir(lock)
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
+			const state = await inspectLock(lock).catch(
+				(failure: NodeJS.ErrnoException): LockState => {
+					if (failure.code === "ENOENT") return { stale: true }
+					throw failure
+				}
+			)
+			if (state.stale && attempt < 3) {
+				await recoverStaleLock(output, lock)
+				continue
+			}
+			if (!state.stale && state.reason === "retained")
+				throw new Error(
+					`Output promotion is locked: ${lock}. A previous build could not roll back and kept recovery files there; inspect them, restore any listed in recovery.json, then remove the lock.`,
+					{ cause: error }
+				)
+			throw new Error(
+				`Output promotion is locked${state.stale ? "" : state.detail}: ${lock}. Another build is running; wait for it to finish.`,
+				{ cause: error }
+			)
+		}
+		try {
+			await writeOwner(lock)
+		} catch (error) {
+			await rm(lock, { recursive: true, force: true })
+			throw error
+		}
+		return
+	}
+}
+
+function validRecoveryEntry(
+	entry: unknown
+): entry is { name: string; backup: string | null } {
+	if (!entry || typeof entry !== "object") return false
+	const { name, backup } = entry as { name?: unknown; backup?: unknown }
+	return (
+		(name === manifest || safeName(name)) &&
+		(backup === null ||
+			(typeof backup === "string" && /^old-\d+$/.test(basename(backup))))
+	)
+}
+
+/** Restore the last-good output from a lock whose build died mid-promotion, then remove it. */
+async function recoverStaleLock(output: string, lock: string): Promise<void> {
+	// Claiming by rename keeps concurrent builds from recovering the same lock twice.
+	const claimed = `${lock}-recovering-${process.pid}-${Date.now()}`
+	try {
+		await rename(lock, claimed)
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return
+		throw error
+	}
+	try {
+		let recovery: unknown
+		try {
+			recovery = JSON.parse(
+				await readFile(join(claimed, "recovery.json"), "utf8")
+			)
+		} catch {
+			// Without a complete recovery record, promotion never started changing output.
+			recovery = undefined
+		}
+		if (recovery !== undefined) {
+			const { output: recorded, files } = recovery as {
+				output?: unknown
+				files?: unknown
+			}
+			if (
+				recorded !== output ||
+				!Array.isArray(files) ||
+				!files.every(validRecoveryEntry)
+			)
+				throw new Error("Invalid recovery record")
+			for (const { name, backup } of files) {
+				const target = join(output, name)
+				const segments = name.split("/")
+				for (let length = 1; length <= segments.length; length += 1) {
+					const stat = await lstat(
+						join(output, ...segments.slice(0, length))
+					).catch((failure: NodeJS.ErrnoException) => {
+						if (failure.code === "ENOENT") return undefined
+						throw failure
+					})
+					if (stat?.isSymbolicLink())
+						throw new Error(
+							`Refusing to recover through a symbolic link: ${target}`
+						)
+				}
+				if (backup) {
+					await mkdir(dirname(target), { recursive: true })
+					await copyFile(join(claimed, basename(backup)), target)
+				} else
+					await unlink(target).catch((failure: NodeJS.ErrnoException) => {
+						if (failure.code !== "ENOENT") throw failure
+					})
+			}
+		}
+	} catch (error) {
+		// Put the evidence back where the next build will refuse to proceed past it.
+		await writeOwner(claimed, { retained: true }).catch(() => {})
+		await rename(claimed, lock).catch(() => {})
+		throw new Error(
+			`Output promotion is locked: ${lock}. Recovering an interrupted build failed; inspect the retained recovery files before removing the lock.`,
+			{ cause: error }
+		)
+	}
+	await rm(claimed, { recursive: true, force: true })
 }
 
 async function promoteFiles(
