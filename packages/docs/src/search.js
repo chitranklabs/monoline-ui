@@ -1,33 +1,112 @@
 const normalize = (text) => text.normalize("NFKC").toLowerCase()
 
+/** Unique words of a text; long bodies repeat many words. */
+const words = (text) => [
+	...new Set(text.split(/[^\p{L}\p{N}]+/u).filter(Boolean)),
+]
+// Normalized text and word lists per index entry, reused across keystrokes.
+const cache = new WeakMap()
+
+/** Levenshtein distance, or limit + 1 once it is certain to exceed limit. */
+function distance(a, b, limit) {
+	if (Math.abs(a.length - b.length) > limit) return limit + 1
+	let previous = Array.from({ length: b.length + 1 }, (_, index) => index)
+	for (let i = 1; i <= a.length; i++) {
+		const current = [i]
+		let best = i
+		for (let j = 1; j <= b.length; j++) {
+			current[j] = Math.min(
+				previous[j] + 1,
+				current[j - 1] + 1,
+				previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+			)
+			best = Math.min(best, current[j])
+		}
+		if (best > limit) return limit + 1
+		previous = current
+	}
+	return previous[b.length]
+}
+
+/** Typos allowed per term: none for short terms, one from 4 characters, two from 8. */
+const tolerance = (term) => (term.length >= 8 ? 2 : term.length >= 4 ? 1 : 0)
+
+/** Whether a word list holds a near match, comparing against word prefixes too. */
+function fuzzy(list, term) {
+	const limit = tolerance(term)
+	if (!limit) return false
+	return list.some(
+		(word) =>
+			word.length >= term.length - limit &&
+			(distance(term, word, limit) <= limit ||
+				(word.length > term.length &&
+					distance(term, word.slice(0, term.length), limit) <= limit))
+	)
+}
+
 export function searchEntries(entries, query, scope = "all") {
 	const terms = [
 		...new Set(normalize(query).trim().split(/\s+/).filter(Boolean)),
 	]
 	if (!terms.length) return []
+	// Typo matching in body text is the slow path; keep large indexes responsive.
+	const fuzzyBody = entries.length <= 1500
 	// ponytail: linear scan suits small docs sites; use a dedicated index when measured search latency warrants it.
 	return entries
 		.filter((entry) => scope === "all" || entry.scope === scope)
 		.map((entry) => {
-			const title = normalize(entry.title)
-			const heading = normalize(entry.heading)
-			const body = normalize(entry.text)
-			const score = terms.every((term) =>
-				`${title} ${heading} ${body}`.includes(term)
-			)
-				? terms.reduce(
-						(sum, term) =>
-							sum +
-							(title.includes(term) ? 6 : 0) +
-							(heading.includes(term) ? 4 : 0) +
-							(body.includes(term) ? 1 : 0),
-						0
-					)
-				: 0
+			let cached = cache.get(entry)
+			if (!cached) {
+				cached = {
+					title: normalize(entry.title),
+					heading: normalize(entry.heading),
+					body: normalize(entry.text),
+				}
+				cache.set(entry, cached)
+			}
+			const { title, heading, body } = cached
+			let score = 0
+			for (const term of terms) {
+				// Exact substring matches always outrank typo-tolerant ones.
+				let points =
+					(title.includes(term) ? 6 : 0) +
+					(heading.includes(term) ? 4 : 0) +
+					(body.includes(term) ? 1 : 0)
+				if (!points) {
+					cached.words ??= {
+						title: words(title),
+						heading: words(heading),
+						body: words(body),
+					}
+					const list = cached.words
+					points =
+						(fuzzy(list.title, term) ? 3 : 0) +
+						(fuzzy(list.heading, term) ? 2 : 0) +
+						(fuzzyBody && fuzzy(list.body, term) ? 0.5 : 0)
+				}
+				if (!points) return { ...entry, score: 0 }
+				score += points
+			}
 			return { ...entry, score }
 		})
 		.filter((entry) => entry.score > 0)
 		.sort((a, b) => b.score - a.score || a.url.localeCompare(b.url))
+}
+
+/** Order results page by page, best page first, with at most perPage sections each. */
+export function groupResults(matches, perPage = 3) {
+	const pages = new Map()
+	for (const match of matches) {
+		const page = match.url.split("#")[0]
+		if (!pages.has(page)) pages.set(page, [])
+		const group = pages.get(page)
+		if (group.length < perPage) group.push(match)
+	}
+	// A page's own entry leads its group so its sections read as children.
+	return [...pages.values()].flatMap((group) => [
+		...group.filter((entry) => !entry.heading),
+		...group.filter((entry) => entry.heading),
+	])
 }
 
 export function setupSearch(root = document) {
@@ -133,7 +212,7 @@ export function setupSearch(root = document) {
 	function render() {
 		results.replaceChildren()
 		if (!entries) return
-		const matches = searchEntries(entries, input.value, scope)
+		const matches = groupResults(searchEntries(entries, input.value, scope))
 		status.textContent = !input.value.trim()
 			? recent().length
 				? "Recent searches."
@@ -155,11 +234,16 @@ export function setupSearch(root = document) {
 				item.append(button)
 				results.append(item)
 			}
+		let previousPage
 		for (const entry of matches.slice(0, 20)) {
 			const item = root.createElement("li")
 			const link = root.createElement("a")
 			link.href = entry.url
-			if (entry.heading) {
+			const page = entry.url.split("#")[0]
+			// Sections of the same page follow it without repeating the page title.
+			if (page === previousPage) item.className = "search-subresult"
+			previousPage = page
+			if (entry.heading && !item.className) {
 				const context = root.createElement("span")
 				context.className = "search-context"
 				highlight(context, entry.title, input.value)

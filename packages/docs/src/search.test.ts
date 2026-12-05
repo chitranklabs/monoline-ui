@@ -269,3 +269,56 @@ it("opens the first result when Enter is pressed in the search input", async () 
 	expect(opened).toHaveBeenCalledOnce()
 	expect(dialog.open).toBe(false)
 })
+
+it("tolerates typos after exact matches and groups sections by page", () => {
+	const { searchEntries, groupResults } = new Function(
+		"document",
+		`${source}; return { searchEntries, groupResults }`
+	)(document)
+	const pages = [
+		{
+			title: "Deployment",
+			heading: "",
+			text: "Publish output",
+			url: "/deploy/",
+		},
+		{
+			title: "Deployment",
+			heading: "Vercel",
+			text: "Host on Vercel",
+			url: "/deploy/#vercel",
+		},
+		{
+			title: "Deployment",
+			heading: "Netlify",
+			text: "Host on Netlify",
+			url: "/deploy/#netlify",
+		},
+		{
+			title: "Deployment",
+			heading: "Pages",
+			text: "Host on Pages",
+			url: "/deploy/#pages",
+		},
+		{
+			title: "Search",
+			heading: "",
+			text: "Deployment notes for search",
+			url: "/search/",
+		},
+	]
+	const typo = searchEntries(pages, "deplyment")
+	expect(typo.map((entry) => entry.url)).toContain("/deploy/")
+	expect(searchEntries(pages, "deployment")[0].url).toBe("/deploy/")
+	// Short terms stay exact so two-letter queries don't match everything.
+	expect(searchEntries(pages, "zz")).toEqual([])
+	expect(searchEntries(pages, "vercell").map((entry) => entry.url)).toEqual([
+		"/deploy/#vercel",
+	])
+	const grouped = groupResults(searchEntries(pages, "host deployment"))
+	expect(grouped.map((entry) => entry.url.split("#")[0])).toEqual([
+		"/deploy/",
+		"/deploy/",
+		"/deploy/",
+	])
+})

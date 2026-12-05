@@ -3826,3 +3826,17 @@ body > footer nav a,
 		color: var(--foreground);
 	}
 }
+
+/* Extra sections of one page sit under it, indented, without repeating its title. */
+.search-results li.search-subresult {
+	border-top: 0;
+}
+.search-results li.search-subresult a {
+	margin-inline-start: 1.25rem;
+	padding-block: 0.55rem;
+	border-inline-start: 1px solid var(--border);
+	border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+.search-results li.search-subresult .search-title {
+	font-weight: 500;
+}
