@@ -5,6 +5,7 @@ description: Install Monoline Docs from npm, initialize a documentation site, pr
 ---
 
 import FileTree from "@chitrank2050/monoline-docs/components/FileTree.astro"
+import PackageInstall from "@chitrank2050/monoline-docs/components/PackageInstall.astro"
 import Step from "@chitrank2050/monoline-docs/components/Step.astro"
 import Steps from "@chitrank2050/monoline-docs/components/Steps.astro"
 
@@ -14,14 +15,15 @@ Use Node.js 24.14 or newer. Install Monoline Docs from npm in a new or existing 
 
 <Steps>
 <Step>
-Install the package in your project and initialize the site:
+Install the package in your project:
+
+<PackageInstall id="install-monoline-docs" name="@chitrank2050/monoline-docs" />
+
+Then initialize the site. With pnpm, use `pnpm exec` instead of `npx`.
 
 ```sh
-npm install @chitrank2050/monoline-docs
 npx monoline-docs init
 ```
-
-For pnpm, use `pnpm add @chitrank2050/monoline-docs` followed by `pnpm exec monoline-docs init`.
 
 </Step>
 <Step>
