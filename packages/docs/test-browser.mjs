@@ -508,6 +508,16 @@ try {
 			"Keep your configuration safe."
 		)
 		const search = page.getByRole("button", { name: "Search", exact: true })
+		assert.equal(
+			await page.evaluate(
+				() =>
+					performance
+						.getEntriesByType("resource")
+						.filter((entry) => entry.name.endsWith("/search.js")).length
+			),
+			0,
+			"search code must load on first use, not with the page"
+		)
 		await page.keyboard.press("Control+k")
 		const input = page.getByRole("searchbox")
 		await expect(input).toBeFocused()

@@ -81,7 +81,7 @@ function mount() {
 		dialog.open = false
 		dialog.dispatchEvent(new Event("close"))
 	}
-	run()
+	run().setupSearch()
 	return {
 		dialog,
 		input: document.querySelector("input")!,

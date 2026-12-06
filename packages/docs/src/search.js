@@ -354,5 +354,3 @@ export function setupSearch(root = document) {
 		].focus()
 	})
 }
-
-if (typeof document !== "undefined") setupSearch()

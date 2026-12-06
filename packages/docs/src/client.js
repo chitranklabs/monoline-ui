@@ -429,19 +429,13 @@ document.querySelectorAll(".docs-preview-content").forEach((preview) => {
 // Browsers without speculation rules fetch a documentation page on hover or touch,
 // so the click loads it from cache.
 if (!HTMLScriptElement.supports?.("speculationrules")) {
-	const base = new URL(
-		document.documentElement.dataset.base || "/",
-		location.href
-	)
+	const basePath = document.documentElement.dataset.base || "/"
 	const fetched = new Set([location.pathname])
 	const prefetch = (event) => {
 		const link = event.target.closest?.("a[href]")
 		if (!link || link.target || link.hasAttribute("download")) return
 		const url = new URL(link.href, location.href)
-		if (
-			url.origin !== location.origin ||
-			!url.pathname.startsWith(base.pathname)
-		)
+		if (url.origin !== location.origin || !url.pathname.startsWith(basePath))
 			return
 		if (fetched.has(url.pathname)) return
 		fetched.add(url.pathname)
@@ -452,4 +446,55 @@ if (!HTMLScriptElement.supports?.("speculationrules")) {
 	}
 	document.addEventListener("pointerover", prefetch, { passive: true })
 	document.addEventListener("touchstart", prefetch, { passive: true })
+}
+
+// Search code loads on first intent (hover, focus, click or the shortcut), not with every page.
+const searchTrigger = document.querySelector(".search-trigger")
+if (
+	searchTrigger &&
+	document.querySelector(".search-dialog") &&
+	document.documentElement.classList.contains("has-dialog")
+) {
+	searchTrigger.hidden = false
+	const shortcut = searchTrigger.querySelector("kbd")
+	if (
+		shortcut &&
+		!/Mac|iPhone|iPad/.test(
+			navigator.userAgentData?.platform ?? navigator.platform ?? ""
+		)
+	)
+		shortcut.textContent = "Ctrl K"
+	let searchReady
+	let searchLoaded = false
+	const loadSearch = () =>
+		(searchReady ??= import(
+			`${document.documentElement.dataset.base}search.js`
+		).then((module) => module.setupSearch()))
+	const openSearch = () =>
+		loadSearch().then(
+			() => searchTrigger.click(),
+			() => {
+				searchReady = undefined
+				searchLoaded = false
+			}
+		)
+	searchTrigger.addEventListener("pointerenter", loadSearch, { once: true })
+	searchTrigger.addEventListener("focus", loadSearch, { once: true })
+	searchTrigger.addEventListener("click", (event) => {
+		if (searchLoaded) return
+		event.stopImmediatePropagation()
+		searchLoaded = true
+		openSearch()
+	})
+	document.addEventListener("keydown", (event) => {
+		if (
+			searchLoaded ||
+			!(event.metaKey || event.ctrlKey) ||
+			event.key.toLowerCase() !== "k"
+		)
+			return
+		event.preventDefault()
+		searchLoaded = true
+		openSearch()
+	})
 }

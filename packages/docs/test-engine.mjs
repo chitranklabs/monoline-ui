@@ -189,7 +189,10 @@ export async function verifyEngine(packageDirectory, fixtureParent = tmpdir()) {
 		assert.match(home, /href="\/ask-widget\/docs\.css"/)
 		assert.match(home, /src="\/ask-widget\/theme\.js"/)
 		assert.match(home, /src="\/ask-widget\/client\.js"/)
-		assert.match(home, /src="\/ask-widget\/search\.js"/)
+		// The client loads search from the base on first use.
+		assert.doesNotMatch(home, /src="\/ask-widget\/search\.js"/)
+		assert.match(home, /data-base="\/ask-widget\/"/)
+		await readFile(join(result.directory, "search.js"))
 		assert.doesNotMatch(home, /_astro|astro-island|react/i)
 		assert.match(home, /href="https:\/\/example\.com\/ask-widget\/"/)
 		assert.match(home, /content="Astro documentation fixture"/)
