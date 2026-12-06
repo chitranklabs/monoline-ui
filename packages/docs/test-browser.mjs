@@ -984,23 +984,18 @@ try {
 		})
 		assert(sidebarScroll > 0, "fixture sidebar must overflow")
 		await page.goto(origin + base)
+		// A saved sidebar position must not hide the current page's link.
 		await expect
 			.poll(() =>
-				page
-					.locator(".sidebar")
-					.evaluate(
-						(element, expected) =>
-							Math.abs(
-								element.scrollTop -
-									Math.min(
-										expected,
-										element.scrollHeight - element.clientHeight
-									)
-							),
-						sidebarScroll
-					)
+				page.locator(".sidebar").evaluate((element) => {
+					const current = element
+						.querySelector('[aria-current="page"]')
+						.getBoundingClientRect()
+					const bounds = element.getBoundingClientRect()
+					return current.top >= bounds.top && current.bottom <= bounds.bottom
+				})
 			)
-			.toBeLessThanOrEqual(2)
+			.toBe(true)
 		await page.setViewportSize({ width: 1440, height: 900 })
 		await page.goto(`${origin}${base}wide${cleanUrls ? "" : "/"}`)
 		assert(
@@ -1302,16 +1297,22 @@ try {
 			`${origin}${base}guide/install${cleanUrls ? "" : "/"}`
 		)
 		await mobilePage.getByRole("button", { name: "Open navigation" }).click()
+		// The drawer keeps a saved position unless it would hide the current page.
 		await expect
 			.poll(() =>
-				mobilePage
-					.locator(".nav-dialog")
-					.evaluate(
-						(element, expected) => Math.abs(element.scrollTop - expected),
-						drawerScroll
+				mobilePage.locator(".nav-dialog").evaluate((element) => {
+					const current = element
+						.querySelector('[aria-current="page"]')
+						.getBoundingClientRect()
+					const bounds = element.getBoundingClientRect()
+					return (
+						element.scrollTop > 0 &&
+						current.top >= bounds.top &&
+						current.bottom <= bounds.bottom
 					)
+				})
 			)
-			.toBeLessThanOrEqual(2)
+			.toBe(true)
 
 		for (const theme of ["light", "dark"]) {
 			for (const width of [375, 1440]) {

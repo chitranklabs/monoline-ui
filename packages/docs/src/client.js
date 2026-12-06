@@ -44,11 +44,9 @@ if (sidebar) {
 	}
 	restoreSidebarScroll = () => {
 		const scroller = sidebar.closest(".nav-dialog") ?? sidebar
-		if (saved !== undefined) {
-			scroller.scrollTop = saved
-			return
-		}
-		// First visit in this tab: reveal the current page without moving the window.
+		// Keep the reader's sidebar position between pages, but never leave the
+		// current page out of view; reveal it without moving the window.
+		if (saved !== undefined) scroller.scrollTop = saved
 		const current = sidebar.querySelector('[aria-current="page"]')
 		if (!current || !scroller.clientHeight) return
 		const offset =
