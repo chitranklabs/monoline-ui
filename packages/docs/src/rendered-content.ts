@@ -69,6 +69,7 @@ export function inspectRenderedPage(html: string, page: DocumentationPage) {
 	const articles: Element[] = []
 	const slots: Element[] = []
 	const mobileSlots: Element[] = []
+	const sidebarSlots: Element[] = []
 	const fail = (message: string): never => {
 		throw new Error(`${page.filePath}: ${message}`)
 	}
@@ -81,6 +82,8 @@ export function inspectRenderedPage(html: string, page: DocumentationPage) {
 			if (attribute(node, "data-docs-toc") !== undefined) slots.push(node)
 			if (attribute(node, "data-docs-mobile-toc") !== undefined)
 				mobileSlots.push(node)
+			if (attribute(node, "data-docs-sidebar-toc") !== undefined)
+				sidebarSlots.push(node)
 			const id = attribute(node, "id")
 			if (id !== undefined) {
 				if (!id || /\s/.test(id)) fail(`invalid id "${id}"`)
@@ -163,6 +166,20 @@ export function inspectRenderedPage(html: string, page: DocumentationPage) {
 			start: mobile!.startTag!.endOffset,
 			end: mobile!.endTag!.startOffset,
 			contents,
+		})
+	}
+	if (sidebarSlots.length > 1) fail("expected at most one sidebar TOC slot")
+	for (const slot of sidebarSlots) {
+		const location = slot.sourceCodeLocation
+		if (!location?.startTag || !location.endTag)
+			fail("invalid sidebar TOC slot")
+		const sections = toc.filter((heading) => heading.level === 2)
+		replacements.push({
+			start: location!.startTag!.endOffset,
+			end: location!.endTag!.startOffset,
+			contents: sections.length
+				? `<ul>${sections.map((heading) => `<li><a href="#${escapeHtml(encodeURIComponent(heading.id))}">${escapeHtml(heading.text)}</a></li>`).join("")}</ul>`
+				: "",
 		})
 	}
 	let rendered = html

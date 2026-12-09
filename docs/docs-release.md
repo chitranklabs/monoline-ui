@@ -98,8 +98,13 @@ an old release from a newer branch. Never log registry credentials.
 
 Builds prepare replacement bytes and backups in the output directory's owned
 `.monoline-promotion` directory. Its exclusive creation locks promotion across
-processes and path aliases. Another writer receives an actionable lock error;
-builds do not wait indefinitely or automatically remove a stale lock. Staging on
+processes and path aliases. The lock records its owner's process id, host and
+start time. A second writer while the owner runs receives a lock error naming
+that process; builds do not wait. A lock whose owner died on the same host (for
+example a dev server stopped mid-rebuild), or that is over an hour old, is
+stale: the next build claims it by rename, restores the last-good bytes listed
+in `recovery.json`, removes it and continues. Locks without an owner record are
+treated as stale after one minute. Staging on
 the output filesystem also supports output roots mounted on separate volumes.
 
 Preflight rejects unmanaged destinations, untracked-file collisions, symlinks and
@@ -112,7 +117,8 @@ the new site is committed and dev preview adopts its new routes. Inspect the
 remaining promotion directory before another build.
 
 If rollback also fails, the error contains the original and recovery failures,
-and backups plus `recovery.json` remain under `.monoline-promotion`. Do not deploy
+and backups plus `recovery.json` remain under `.monoline-promotion`, marked as retained so no later build
+clears them. A failed stale-lock recovery is retained the same way. Do not deploy
 that output. After confirming no process is building, copy the recovery directory
 to a separate safe location and inspect its mapping: each `name` identifies an
 output-relative file; `backup` identifies its prior bytes, or is null for a file

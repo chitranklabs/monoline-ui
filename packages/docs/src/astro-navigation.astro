@@ -6,9 +6,11 @@ interface Props {
 	current: string
 	base: string
 	cleanUrls: boolean
+	/** Leave a slot under the current page for its sections. */
+	sections?: boolean
 }
 
-const { items, current, base, cleanUrls } = Astro.props
+const { items, current, base, cleanUrls, sections = false } = Astro.props
 const href = (route: string) =>
 	base + (route === "/" ? "" : route.slice(1) + (cleanUrls ? "" : "/"))
 const containsCurrent = (item: NavigationItem): boolean =>
@@ -19,20 +21,25 @@ const containsCurrent = (item: NavigationItem): boolean =>
 	{items.map((item) => (
 		<li>
 			{"href" in item ? (
-				<a
-					href={href(item.href)}
-					aria-current={item.href === current ? "page" : undefined}
-				>
-					<span>
-						{item.icon && (
-							<span class="nav-icon" aria-hidden="true">
-								{item.icon}
-							</span>
-						)}
-						{item.label}
-					</span>
-					{item.badge && <span class="nav-badge">{item.badge}</span>}
-				</a>
+				<>
+					<a
+						href={href(item.href)}
+						aria-current={item.href === current ? "page" : undefined}
+					>
+						<span>
+							{item.icon && (
+								<span class="nav-icon" aria-hidden="true">
+									{item.icon}
+								</span>
+							)}
+							{item.label}
+						</span>
+						{item.badge && <span class="nav-badge">{item.badge}</span>}
+					</a>
+					{sections && item.href === current && (
+						<div class="nav-sections" data-docs-sidebar-toc />
+					)}
+				</>
 			) : item.style === "plain" ? (
 				<div
 					class="nav-group nav-group-plain"
@@ -55,6 +62,7 @@ const containsCurrent = (item: NavigationItem): boolean =>
 						current={current}
 						base={base}
 						cleanUrls={cleanUrls}
+						sections={sections}
 					/>
 				</div>
 			) : (
@@ -78,6 +86,7 @@ const containsCurrent = (item: NavigationItem): boolean =>
 						current={current}
 						base={base}
 						cleanUrls={cleanUrls}
+						sections={sections}
 					/>
 				</details>
 			)}

@@ -33,8 +33,17 @@ The manual benchmark enforces these regression ceilings:
 | 100-page output / search index     | 2.4 MB / 300 KB |
 | 1,000-page output / search index   | 80 MB / 3 MB    |
 | Static shell JavaScript            | 6 KB gzip       |
+| On-demand search JavaScript        | 4 KB gzip       |
 | Optional counter island JavaScript | 90 KB gzip      |
 | In-process search p95              | 20 ms           |
+
+Every page loads `theme.js` and `client.js` (3,570 bytes gzip on 2026-12-06).
+`search.js` (2,587 bytes) loads only when a reader first hovers, focuses or
+opens search, or presses the shortcut.
+
+Hovering an internal link prerenders that page in browsers supporting speculation
+rules, or prefetches it elsewhere, so hosts see some requests for pages the
+reader never opens.
 
 Run benchmarks without concurrent workloads. These are local regression checks,
 not browser latency or hosting guarantees. The generated corpus repeats prose;

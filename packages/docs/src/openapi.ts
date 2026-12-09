@@ -230,7 +230,8 @@ export function generateOpenApi(
 		route: `/${string}`,
 		title: string,
 		source: string,
-		description: string
+		description: string,
+		badge?: string
 	) => {
 		if (routes.has(route)) fail(`Duplicate generated route ${route}`)
 		routes.add(route)
@@ -238,7 +239,12 @@ export function generateOpenApi(
 			filePath: `${resolve(sourcePath)}.monoline${route}.md`,
 			format: "md",
 			route,
-			metadata: { title, description, layout: "reference" },
+			metadata: {
+				title,
+				description,
+				layout: "reference",
+				...(badge ? { badge } : {}),
+			},
 			source,
 		})
 	}
@@ -307,13 +313,55 @@ export function generateOpenApi(
 				result += fence(JSON.stringify(example, null, 2))
 		return result
 	}
+	const cell = (value: string) =>
+		value
+			.replace(/\|/g, "\\|")
+			.replace(/\s*\n+\s*/g, " ")
+			.trim()
+	/** A one-line type for tables: schema link, type, item type and allowed values. */
+	function typeName(value: unknown, depth = 0): string {
+		if (depth > 3 || !record(value)) return "value"
+		if (typeof value.$ref === "string") {
+			const name = schemaNames.get(value.$ref)
+			if (name) return `[${escape(name)}](${schemaRoutes.get(name)})`
+			return typeName(reference(value.$ref), depth + 1)
+		}
+		let type = Array.isArray(value.type)
+			? value.type.map(escape).join(" or ")
+			: escape(value.type) || (value.properties ? "object" : "value")
+		if (value.items !== undefined)
+			type = `array of ${typeName(value.items, depth + 1)}`
+		if (value.nullable === true) type += " or null"
+		if (Array.isArray(value.enum))
+			type += ` (${value.enum.map((item) => `\`${escape(JSON.stringify(item))}\``).join(", ")})`
+		return type
+	}
+	/** Top-level fields of an object schema as a table, following one $ref. */
+	function fieldTable(value: unknown): string {
+		let resolved = value
+		if (record(resolved) && typeof resolved.$ref === "string")
+			resolved = reference(resolved.$ref)
+		if (!record(resolved) || !record(resolved.properties)) return ""
+		const properties = resolved.properties as ObjectValue
+		const required = Array.isArray(resolved.required) ? resolved.required : []
+		const rows = Object.keys(properties)
+			.sort()
+			.map((name) => {
+				const field = properties[name]
+				// Boolean schemas (OpenAPI 3.1) have no description.
+				const about = record(field) ? field.description : undefined
+				return `| \`${escape(name)}\` | ${cell(typeName(field))} | ${required.includes(name) ? "Yes" : "No"} | ${cell(escape(about))} |`
+			})
+		return `\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n${rows.join("\n")}`
+	}
 	function media(value: unknown): string {
 		if (!record(value)) return ""
 		return Object.keys(value)
 			.sort()
 			.map((type) => {
 				const item = dereference(value[type])
-				let result = `\n\n**${escape(type)}**\n\n${schema(item.schema)}`
+				const fields = fieldTable(item.schema)
+				let result = `\n\n**${escape(type)}**\n\n${fields ? `${typeName(item.schema)}${fields}` : schema(item.schema)}`
 				if (item.example !== undefined)
 					result += fence(JSON.stringify(item.example, null, 2))
 				if (record(item.examples))
@@ -328,6 +376,7 @@ export function generateOpenApi(
 	}
 	const groups = new Map<string, NavigationItem[]>()
 	const operations: NavigationItem[] = []
+	const operationRows: string[] = []
 	const identifiers = new Set<string>()
 	for (const path of Object.keys(paths).sort()) {
 		if (path.startsWith("x-")) continue
@@ -349,7 +398,8 @@ export function generateOpenApi(
 				fail(`${method.toUpperCase()} ${path}: responses are required`)
 			const route = `${base}/operations/${slug(identifier)}` as const
 			const title = text(operation.summary) || `${method.toUpperCase()} ${path}`
-			let source = `${escape(operation.description)}\n\n**${method.toUpperCase()} ${escape(path)}**${operation.deprecated ? " — Deprecated" : ""}`
+			// The page header shows the method badge and path; the curl example repeats both for exports.
+			let source = `${operation.deprecated ? "**Deprecated.** " : ""}${escape(operation.description)}`
 			const parameters = new Map<string, ObjectValue>()
 			for (const owner of [item, operation]) {
 				if (owner.parameters !== undefined && !Array.isArray(owner.parameters))
@@ -366,9 +416,18 @@ export function generateOpenApi(
 					parameters.set(`${parameter.in}:${parameter.name}`, parameter)
 				}
 			}
-			if (parameters.size) source += "\n\n## Parameters\n"
+			if (parameters.size)
+				source += `\n\n## Parameters\n\n| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n${[
+					...parameters.values(),
+				]
+					.map(
+						(parameter) =>
+							`| \`${escape(parameter.name)}\` | ${escape(parameter.in)} | ${cell(parameter.schema !== undefined ? typeName(parameter.schema) : "See content")} | ${parameter.required ? "Yes" : "No"} | ${cell(escape(parameter.description))} |`
+					)
+					.join("\n")}`
 			for (const parameter of parameters.values())
-				source += `\n\n### ${escape(parameter.name)} (${escape(parameter.in)})\n\n${parameter.required ? "Required. " : "Optional. "}${escape(parameter.description)}\n\n${schema(parameter.schema)}${media(parameter.content)}`
+				if (parameter.content !== undefined)
+					source += `\n\n**${escape(parameter.name)}** content${media(parameter.content)}`
 			if (operation.requestBody !== undefined) {
 				const body = dereference(operation.requestBody)
 				if (!record(body.content))
@@ -384,7 +443,7 @@ export function generateOpenApi(
 				const response = dereference(responses[status])
 				if (typeof response.description !== "string")
 					fail(`${identifier}: response ${status} requires description`)
-				source += `\n\n### ${status}\n\n${escape(response.description)}${media(response.content)}`
+				source += `\n\n**${status}** · ${escape(response.description)}${media(response.content)}`
 			}
 			let url = `<BASE_URL>${path.replace(/\{([^}]+)\}/g, (_, name: string) => `<${name.toUpperCase().replace(/[^A-Z0-9_]/g, "_")}>`)}`
 			const query = [...parameters.values()]
@@ -474,9 +533,18 @@ export function generateOpenApi(
 					"  --data '<REQUEST_BODY>'"
 				)
 			source += `\n\n## Request example\n\nReplace the explicit placeholders with your API URL and values. Credentials are never populated automatically.${fence(command.join(" \\\n"), "sh")}`
-			add(route, title, source, `${method.toUpperCase()} ${path}`)
+			add(
+				route,
+				title,
+				source,
+				`${method.toUpperCase()} ${path}`,
+				method.toUpperCase()
+			)
 			const entry = { label: title, href: route }
 			operations.push(entry)
+			operationRows.push(
+				`| \`${method.toUpperCase()}\` | [${escape(title)}](${route}) | \`${path.replace(/[|`]/g, "")}\` |`
+			)
 			const tags = operation.tags
 			if (
 				tags !== undefined &&
@@ -501,7 +569,7 @@ export function generateOpenApi(
 	add(
 		base,
 		text(info.title),
-		`${escape(info.description)}\n\nVersion: ${escape(info.version)}\n\n## Operations\n\n${operations.map((entry) => `- [${escape(entry.label)}](${"href" in entry ? entry.href : ""})`).join("\n")}\n\n## Schemas\n\n${[...schemaRoutes].map(([name, route]) => `- [${escape(name)}](${route})`).join("\n")}`,
+		`Version: ${escape(info.version)}\n\n## Operations\n\n| Method | Operation | Path |\n| --- | --- | --- |\n${operationRows.join("\n")}\n\n## Schemas\n\n${[...schemaRoutes].map(([name, route]) => `- [${escape(name)}](${route})`).join("\n")}`,
 		text(info.description) || `${text(info.title)} API reference`
 	)
 	pages.sort((a, b) => a.route.localeCompare(b.route))

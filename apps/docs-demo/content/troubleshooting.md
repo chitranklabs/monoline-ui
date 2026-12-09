@@ -51,6 +51,17 @@ maintained files with generated output.
 Choose a new output path if the current folder belongs to another tool. Content,
 assets, and output must not overlap.
 
+## Output promotion is locked
+
+Only one build can replace an output directory at a time. If the error names a
+running process, wait for that build or stop it. A lock left by a build that was
+killed, such as a preview stopped mid-rebuild, is recovered automatically on the
+next build: the last successful files are restored first.
+
+If the error says a previous build could not roll back, the lock keeps recovery
+files on purpose. Do not deploy that output. Inspect `recovery.json` in the
+`.monoline-promotion` folder, restore the files it lists, then remove the folder.
+
 ## Preview works but the hosted site does not
 
 Check that `base` matches the deployment path and that you uploaded the whole

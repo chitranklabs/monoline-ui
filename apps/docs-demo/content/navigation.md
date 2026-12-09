@@ -74,6 +74,10 @@ The right-hand table of contents comes from rendered article headings through
 H3. It is separate from sidebar configuration. See the
 [heading rules](writing.md#headings) for linkable section titles.
 
+When the window is too narrow for the right-hand column, the current page's H2
+sections appear under it in the sidebar instead, with the section being read
+marked.
+
 Set `sidebar: false` or `toc: false` in a page's frontmatter when that page needs
 more horizontal space. These options hide shell regions only; they do not change
 the navigation sequence, previous/next links, search, or access to the page.

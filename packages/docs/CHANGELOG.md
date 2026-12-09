@@ -1,5 +1,22 @@
 # @chitrank2050/monoline-docs
 
+## 0.4.0
+
+### Minor Changes
+
+- 9a60489: Make generated OpenAPI operation pages easier to scan. Each operation shows its HTTP method as a coloured badge with the path under the title, parameters render as one table instead of a heading per parameter, request and response bodies list their top-level fields in a table, and response status codes no longer fill the table of contents. Search now tolerates small typos and groups results by page.
+- c95b904: Polish the reading experience. Markdown code fences accept `title="file"`, `{1,3-5}` line highlights and `showLineNumbers`; line numbers are now opt-in everywhere (`lineNumbers` on CodeBlock). Section tabs share the header row on wide screens, the reading column is centered between the sidebar and table of contents, and page actions move to a quiet row under the description with a new View as Markdown link. Enter in search opens the first result, the shortcut hint shows Ctrl K outside Apple platforms, the sidebar reveals the current page on first load, breadcrumbs start at the active section, and the packaged stylesheet is minified.
+
+### Patch Changes
+
+- 09d61b5: Prerender documentation pages on hover in browsers with speculation rules and prefetch them elsewhere, so sidebar clicks open without a visible reload, and start wide reference pages at the same left edge as guide pages.
+- 7fedb18: Load search code when a reader first reaches for search instead of on every page, cutting per-page JavaScript from about 5.9 KB to 3.6 KB gzip.
+- 346b1ad: Update Astro, MDX, React integration, js-yaml and markdown-it to patched releases that fix published security advisories.
+- 6b0ecc8: Keep the remembered sidebar scroll position only while the current page's link stays in view; otherwise scroll the sidebar to reveal it, so returning to the home page no longer leaves the sidebar scrolled past it.
+- 6c60820: List the current page's sections under it in the sidebar while the side table of contents is hidden, highlight the section being read, and raise sidebar link contrast so inactive pages no longer look disabled.
+- 7852879: Recover automatically from an output lock left by a build that was killed mid-promotion: the next build restores the last-good files and continues instead of failing until the lock is deleted by hand.
+- 6a549bf: Give page titles and descriptions a stronger type scale, keep the reading column at one position across pages, list API operations in a method/path table on the overview, and fade scrolling section tabs on narrow screens.
+
 ## 0.3.0
 
 ### Minor Changes

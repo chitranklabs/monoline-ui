@@ -21,6 +21,12 @@ Matching is case-insensitive and supports partial words. Every query word must
 occur somewhere in an entry's page title, heading, or section text. Title matches
 rank above heading matches, which rank above body-only matches.
 
+Small typos still match: one wrong letter in words of four or more characters,
+two in words of eight or more. An exact match scores higher than a corrected one
+in the same title, heading or text. Indexes over 1,500 entries correct titles
+and headings only. Up to three matching sections of a page appear together under
+it, and Enter opens the first result.
+
 The index is rebuilt with the content. Production builds exclude drafts;
 development preview includes them. Pages omitted from explicit sidebar navigation
 remain searchable.

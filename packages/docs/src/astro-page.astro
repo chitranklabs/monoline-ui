@@ -107,6 +107,13 @@ const findTrail = (items, route, trail = []) => {
 const trail = findTrail(navigationItems, page.route) ?? [
 	{ label: page.metadata.navTitle ?? page.metadata.title, href: page.route },
 ]
+const breadcrumbRoot = activeSection
+	? { label: activeSection.label, href: activeSection.href }
+	: { label: "Docs", href: "/" }
+// The root crumb already links to the section's landing page.
+const crumbTrail = trail.filter(
+	(item) => !("href" in item && item.href === breadcrumbRoot.href)
+)
 const breadcrumbData =
 	structuredData && page.route !== "/"
 		? {
@@ -116,10 +123,10 @@ const breadcrumbData =
 					{
 						"@type": "ListItem",
 						position: 1,
-						name: "Docs",
-						item: new URL(href("/"), site.site).href,
+						name: breadcrumbRoot.label,
+						item: new URL(href(breadcrumbRoot.href), site.site).href,
 					},
-					...trail
+					...crumbTrail
 						.filter((item) => "href" in item)
 						.map((item, index) => ({
 							"@type": "ListItem",
@@ -209,6 +216,27 @@ const breadcrumbData =
 			<script is:inline src={src} defer></script>
 		))}
 		<script src={`${site.base}client.js`} defer></script>
+		<script
+			is:inline
+			type="speculationrules"
+			set:html={JSON.stringify({
+				prerender: [
+					{
+						where: {
+							and: [
+								{ href_matches: `${site.base}*` },
+								{
+									not: {
+										selector_matches: "[download], [target], [rel~=nofollow]",
+									},
+								},
+							],
+						},
+						eagerness: "moderate",
+					},
+				],
+			}).replaceAll("<", "\\u003c")}
+		></script>
 	</head>
 	<body>
 		<a class="skip" href="#content">
@@ -252,6 +280,28 @@ const breadcrumbData =
 					)}
 					<span>{site.title}</span>
 				</a>
+				{site.navigation.sections.length > 0 && (
+					<div class="section-bar">
+						<nav class="section-links" aria-label="Documentation sections">
+							{site.navigation.sections.map((section) => (
+								<a
+									href={href(section.href)}
+									aria-current={section === activeSection ? "true" : undefined}
+								>
+									{section.icon && (
+										<span class="nav-icon" aria-hidden="true">
+											{section.icon}
+										</span>
+									)}
+									{section.label}
+									{section.badge && (
+										<span class="nav-badge">{section.badge}</span>
+									)}
+								</a>
+							))}
+						</nav>
+					</div>
+				)}
 				<div class="header-actions">
 					{site.primaryAction && (
 						<a class="primary-action" href={linkHref(site.primaryAction.href)}>
@@ -318,28 +368,6 @@ const breadcrumbData =
 					</button>
 				</div>
 			</div>
-			{site.navigation.sections.length > 0 && (
-				<div class="section-bar">
-					<nav class="section-links" aria-label="Documentation sections">
-						{site.navigation.sections.map((section) => (
-							<a
-								href={href(section.href)}
-								aria-current={section === activeSection ? "true" : undefined}
-							>
-								{section.icon && (
-									<span class="nav-icon" aria-hidden="true">
-										{section.icon}
-									</span>
-								)}
-								{section.label}
-								{section.badge && (
-									<span class="nav-badge">{section.badge}</span>
-								)}
-							</a>
-						))}
-					</nav>
-				</div>
-			)}
 		</header>
 		{!showSidebar && (site.primaryAction || site.headerLinks?.length > 0) && (
 			<nav
@@ -407,9 +435,6 @@ const breadcrumbData =
 				</p>
 			</dialog>
 		)}
-		{site.searchEnabled && (
-			<script type="module" src={`${site.base}search.js`}></script>
-		)}
 		{showSidebar && (
 			<dialog
 				id="docs-navigation"
@@ -449,6 +474,7 @@ const breadcrumbData =
 							current={page.route}
 							base={site.base}
 							cleanUrls={site.cleanUrls}
+							sections={showToc}
 						/>
 					</nav>
 					{(site.primaryAction || site.headerLinks?.length > 0) && (
@@ -477,63 +503,36 @@ const breadcrumbData =
 					<nav class="breadcrumbs" aria-label="Breadcrumb">
 						<ol>
 							<li>
-								<a href={href("/")}>Docs</a>
+								<a href={href(breadcrumbRoot.href)}>{breadcrumbRoot.label}</a>
 							</li>
-							{trail
-								.filter(
-									(item, itemIndex) =>
-										!(page.route === "/" && itemIndex === trail.length - 1)
-								)
-								.map((item, itemIndex) => (
-									<li
-										aria-current={
-											itemIndex === trail.length - 1 ? "page" : undefined
-										}
-									>
-										{"href" in item && item.href !== page.route ? (
-											<a href={href(item.href)}>{item.label}</a>
-										) : (
-											<span>{item.label}</span>
-										)}
-									</li>
-								))}
+							{crumbTrail.map((item, itemIndex) => (
+								<li
+									aria-current={
+										itemIndex === crumbTrail.length - 1 ? "page" : undefined
+									}
+								>
+									{"href" in item && item.href !== page.route ? (
+										<a href={href(item.href)}>{item.label}</a>
+									) : (
+										<span>{item.label}</span>
+									)}
+								</li>
+							))}
 						</ol>
 					</nav>
 					<header class="page-header">
 						{page.metadata.badge && (
-							<p class="page-kind">{page.metadata.badge}</p>
+							<p class="page-kind" data-badge={page.metadata.badge}>
+								{page.metadata.badge}
+							</p>
 						)}
 						<div class="page-title-row">
 							<h1>{page.metadata.title}</h1>
-							<div class="page-utility">
-								{page.markdownHref && (
-									<Button
-										variant="outline"
-										class="copy-markdown"
-										type="button"
-										data-markdown-url={page.markdownHref}
-										aria-label="Copy page as Markdown"
-										hidden
-									>
-										<svg
-											slot="leadingIcon"
-											viewBox="0 0 24 24"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="1.75"
-											aria-hidden="true"
-										>
-											<rect x="8" y="8" width="12" height="12" rx="2" />
-											<path d="M16 8V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4" />
-										</svg>
-										Copy Page
-									</Button>
-								)}
-								<span class="copy-markdown-status" role="status"></span>
-							</div>
 						</div>
 						{description && <p class="description">{description}</p>}
-						{(showUpdatedAt || page.metadata.tags?.length) && (
+						{(page.markdownHref ||
+							showUpdatedAt ||
+							page.metadata.tags?.length) && (
 							<div class="page-meta">
 								{showUpdatedAt && (
 									<time datetime={page.metadata.updatedAt}>
@@ -541,8 +540,25 @@ const breadcrumbData =
 									</time>
 								)}
 								{page.metadata.tags?.map((tag) => (
-									<span>{tag}</span>
+									<span class="page-tag">{tag}</span>
 								))}
+								{page.markdownHref && (
+									<div class="page-utility">
+										<button
+											class="copy-markdown"
+											type="button"
+											data-markdown-url={page.markdownHref}
+											aria-label="Copy page as Markdown"
+											hidden
+										>
+											Copy page
+										</button>
+										<a class="view-markdown" href={page.markdownHref}>
+											View as Markdown
+										</a>
+										<span class="copy-markdown-status" role="status"></span>
+									</div>
+								)}
 							</div>
 						)}
 					</header>

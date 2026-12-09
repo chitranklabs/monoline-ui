@@ -81,7 +81,7 @@ function mount() {
 		dialog.open = false
 		dialog.dispatchEvent(new Event("close"))
 	}
-	run()
+	run().setupSearch()
 	return {
 		dialog,
 		input: document.querySelector("input")!,
@@ -244,4 +244,85 @@ it("preserves correct highlighting offsets with Unicode ligatures and combining 
 	)
 	const textMark = dialog.querySelector("ul p mark")
 	expect(textMark?.textContent).toBe("deployment")
+})
+
+it("opens the first result when Enter is pressed in the search input", async () => {
+	vi.stubGlobal(
+		"fetch",
+		vi.fn().mockResolvedValue({ ok: true, json: async () => entries })
+	)
+	const { dialog, input, trigger } = mount()
+	trigger.click()
+	input.value = "packages"
+	input.dispatchEvent(new Event("input", { bubbles: true }))
+	await vi.waitFor(() =>
+		expect(dialog.querySelectorAll("ul a")).toHaveLength(2)
+	)
+	const opened = vi.fn((event: Event) => event.preventDefault())
+	dialog
+		.querySelector<HTMLAnchorElement>("ul a")!
+		.addEventListener("click", opened)
+	input.focus()
+	dialog.dispatchEvent(
+		new KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+	)
+	expect(opened).toHaveBeenCalledOnce()
+	expect(dialog.open).toBe(false)
+})
+
+it("tolerates typos after exact matches and groups sections by page", () => {
+	type Entry = { url: string }
+	const { searchEntries, groupResults } = new Function(
+		"document",
+		`${source}; return { searchEntries, groupResults }`
+	)(document) as {
+		searchEntries: (entries: Entry[], query: string) => Entry[]
+		groupResults: (entries: Entry[]) => Entry[]
+	}
+	const pages = [
+		{
+			title: "Deployment",
+			heading: "",
+			text: "Publish output",
+			url: "/deploy/",
+		},
+		{
+			title: "Deployment",
+			heading: "Vercel",
+			text: "Host on Vercel",
+			url: "/deploy/#vercel",
+		},
+		{
+			title: "Deployment",
+			heading: "Netlify",
+			text: "Host on Netlify",
+			url: "/deploy/#netlify",
+		},
+		{
+			title: "Deployment",
+			heading: "Pages",
+			text: "Host on Pages",
+			url: "/deploy/#pages",
+		},
+		{
+			title: "Search",
+			heading: "",
+			text: "Deployment notes for search",
+			url: "/search/",
+		},
+	]
+	const typo = searchEntries(pages, "deplyment")
+	expect(typo.map((entry) => entry.url)).toContain("/deploy/")
+	expect(searchEntries(pages, "deployment")[0].url).toBe("/deploy/")
+	// Short terms stay exact so two-letter queries don't match everything.
+	expect(searchEntries(pages, "zz")).toEqual([])
+	expect(searchEntries(pages, "vercell").map((entry) => entry.url)).toEqual([
+		"/deploy/#vercel",
+	])
+	const grouped = groupResults(searchEntries(pages, "host deployment"))
+	expect(grouped.map((entry) => entry.url.split("#")[0])).toEqual([
+		"/deploy/",
+		"/deploy/",
+		"/deploy/",
+	])
 })
