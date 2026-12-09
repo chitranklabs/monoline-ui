@@ -56,6 +56,10 @@ they must not overlap the output directory.
   `@chitrank2050/monoline-docs/components/Name.astro`; check the actual component
   props before writing examples. Use one `Table` with author-defined columns and
   rows for structured references.
+- Code fences accept a title (`title="app.ts"`), highlighted lines (`{1,3-5}`)
+  and `showLineNumbers` after the language. Add a title when the reader must
+  know which file to edit; reserve line numbers for long listings referenced by
+  line.
 - Begin each page with YAML frontmatter containing `title`. The shell owns the
   visible H1; start authored sections at H2. Keep `title`, `navTitle` and
   `seoTitle` distinct. Use stable `slug` values when URLs must outlive filenames.
@@ -97,6 +101,9 @@ do not report them complete based only on a local build.
 
 Run the site's production build through its existing package script. Fix
 configuration, broken-link and rendering errors before describing it as ready.
+An "Output promotion is locked" error that names a running process means another
+build owns the output; do not delete the lock. A lock that reports a failed
+rollback holds recovery files for the user to inspect.
 Inspect representative generated pages, navigation and code examples. For layout
 changes, check desktop/mobile and both themes when browser tools are available.
 

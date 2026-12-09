@@ -322,8 +322,11 @@ summary:focus-visible {
 	position: absolute;
 	top: 0;
 	right: 0.375rem;
-	background: transparent;
+	z-index: 1;
+	/* Long lines scroll beneath the button; keep it readable over them. */
+	background: var(--surface);
 	border-color: transparent;
+	box-shadow: -0.75rem 0 0.75rem var(--surface);
 }
 .code-block > .copy-status {
 	position: static;
@@ -705,7 +708,7 @@ main > .page-content > * {
 	color: var(--muted-foreground);
 	font-size: 0.78rem;
 }
-.page-meta span {
+.page-meta .page-tag {
 	padding: 0.08rem 0.4rem;
 	border-radius: 999px;
 	background: var(--control-surface);
@@ -1278,9 +1281,24 @@ body > footer nav {
 	min-width: 100%;
 	min-height: 1lh;
 }
+.code-block pre {
+	tab-size: 2;
+}
+/* Prism's Markdown grammar emits `token code-block`; keep it out of the frame styles. */
+.code-block pre .token.code-block {
+	display: inline;
+	position: static;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+}
 .docs-code-line[data-highlight="true"] {
+	/* Fill the scrolling area edge to edge, not just the text box. */
+	min-width: calc(100% + 2rem);
 	margin-inline: -1rem;
-	padding-inline: calc(1rem - 2px);
+	padding-inline: calc(1rem - 2px) 1rem;
 	border-inline-start: 2px solid var(--accent);
 	background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
@@ -3112,15 +3130,15 @@ button:disabled {
 	padding-top: 0;
 }
 
-/* A quiet gutter makes multiline examples easier to scan without altering copied source. */
-.code-block:not([data-single-line="true"]) > pre:has(.docs-code-line) {
+/* Opt-in gutter (`showLineNumbers`) for long examples; never changes copied source. */
+.code-block > pre[data-line-numbers="true"] {
 	padding-inline-start: 3.5rem;
 	line-height: 1.75;
 }
-.code-block:not([data-single-line="true"]) .docs-code-line {
+pre[data-line-numbers="true"] .docs-code-line {
 	position: relative;
 }
-.code-block:not([data-single-line="true"]) .docs-code-line::before {
+pre[data-line-numbers="true"] .docs-code-line::before {
 	content: attr(data-line) / "";
 	position: absolute;
 	inset-inline-end: calc(100% + 1.25rem);
@@ -3131,13 +3149,12 @@ button:disabled {
 	user-select: none;
 	pointer-events: none;
 }
-.code-block:not([data-single-line="true"])
-	.docs-code-line[data-highlight="true"] {
+pre[data-line-numbers="true"] .docs-code-line[data-highlight="true"] {
+	min-width: calc(100% + 4.5rem);
 	margin-inline-start: -3.5rem;
 	padding-inline-start: calc(3.5rem - 2px);
 }
-.code-block:not([data-single-line="true"])
-	.docs-code-line[data-highlight="true"]::before {
+pre[data-line-numbers="true"] .docs-code-line[data-highlight="true"]::before {
 	inset-inline-start: calc(1.25rem - 2px);
 	inset-inline-end: auto;
 }
@@ -3689,4 +3706,284 @@ body > footer nav a,
 .docs-button > p {
 	margin: 0;
 	font: inherit;
+}
+
+/* Balance the reading column between the sidebar and the table of contents. */
+.layout:not(.without-toc) .page-content {
+	margin-inline: auto;
+}
+
+/* Page actions read as quiet metadata under the description, not a toolbar. */
+.page-meta {
+	align-items: center;
+	gap: 0.35rem 1rem;
+}
+.page-meta .page-utility {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem 1rem;
+	min-width: 0;
+	max-width: 100%;
+	margin: 0;
+}
+.page-utility .copy-markdown,
+.page-utility .view-markdown {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	font-family: inherit;
+	cursor: pointer;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	color: var(--muted-foreground);
+	font-size: inherit;
+	font-weight: 400;
+	line-height: inherit;
+	text-decoration: none;
+}
+.page-utility .copy-markdown:hover,
+.page-utility .view-markdown:hover {
+	background: none;
+	color: var(--foreground);
+}
+.page-utility .copy-markdown::before {
+	width: 0.875rem;
+	height: 0.875rem;
+}
+.page-utility .copy-markdown::after {
+	left: 0;
+	width: 0.875rem;
+	height: 0.875rem;
+}
+.page-utility .view-markdown::before {
+	content: "";
+	width: 0.875rem;
+	height: 0.875rem;
+	background: currentColor;
+	mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>')
+		center / contain no-repeat;
+}
+@media (max-width: 48rem), (pointer: coarse) {
+	.page-utility .copy-markdown,
+	.page-utility .view-markdown {
+		min-width: 44px;
+		min-height: 44px;
+	}
+}
+@media print {
+	.page-meta .page-utility {
+		display: none !important;
+	}
+}
+
+/* Section tabs share the header row on wide screens and drop to their own row below. */
+.header-inner > .section-bar {
+	order: 3;
+	flex: 1 0 100%;
+	min-width: 0;
+	margin: 0 calc(-1 * var(--shell-gutter)) -0.375rem;
+}
+.header-inner > .section-bar .section-links {
+	padding-inline: var(--shell-gutter);
+}
+@media (max-width: 48rem) {
+	.header-inner > .section-bar {
+		margin-bottom: -0.25rem;
+	}
+}
+@media (min-width: 64rem) {
+	.header-inner:has(> .section-bar) {
+		flex-wrap: nowrap;
+		padding-block: 0;
+	}
+	.header-inner:has(> .section-bar) > .brand {
+		flex: 0 0 auto;
+		margin-inline-end: 1.5rem;
+	}
+	.header-inner > .section-bar {
+		order: 0;
+		flex: 0 1 auto;
+		min-width: 0;
+		margin: 0;
+		border-top: 0;
+		align-self: stretch;
+	}
+	.header-inner > .section-bar .section-links {
+		height: 100%;
+		padding-inline: 0;
+	}
+	.header-inner > .section-bar .section-links a {
+		min-height: var(--header-height);
+		color: var(--muted-foreground);
+	}
+	.header-inner > .section-bar .section-links a:hover,
+	.header-inner > .section-bar .section-links a[aria-current="true"] {
+		color: var(--foreground);
+	}
+}
+
+/* Extra sections of one page sit under it, indented, without repeating its title. */
+.search-results li.search-subresult {
+	border-top: 0;
+}
+.search-results li.search-subresult a {
+	margin-inline-start: 1.25rem;
+	padding-block: 0.55rem;
+	border-inline-start: 1px solid var(--border);
+	border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+.search-results li.search-subresult .search-title {
+	font-weight: 500;
+}
+
+/* HTTP method badges on generated API reference pages. */
+main[data-layout="reference"]
+	.page-kind:is(
+		[data-badge="GET"],
+		[data-badge="POST"],
+		[data-badge="PUT"],
+		[data-badge="PATCH"],
+		[data-badge="DELETE"],
+		[data-badge="HEAD"],
+		[data-badge="OPTIONS"],
+		[data-badge="TRACE"]
+	) {
+	--method: var(--muted-foreground);
+	border-color: color-mix(in srgb, var(--method) 35%, transparent);
+	border-radius: var(--radius-control);
+	background: color-mix(in srgb, var(--method) 12%, transparent);
+	/* Accent hues alone fail AA at badge size; pull the text toward the foreground. */
+	color: color-mix(in srgb, var(--method) 55%, var(--foreground));
+	font-family: var(--font-code);
+	letter-spacing: 0.04em;
+}
+main[data-layout="reference"] .page-kind[data-badge="GET"] {
+	--method: var(--callout-info-accent);
+}
+main[data-layout="reference"] .page-kind[data-badge="POST"] {
+	--method: var(--callout-tip-accent);
+}
+main[data-layout="reference"]
+	.page-kind:is([data-badge="PUT"], [data-badge="PATCH"]) {
+	--method: var(--callout-warn-accent);
+}
+main[data-layout="reference"] .page-kind[data-badge="DELETE"] {
+	--method: var(--destructive);
+}
+/* The description of an operation page is its path; show it as code. */
+main[data-layout="reference"]
+	.page-header:has(.page-kind[data-badge])
+	.description {
+	font-family: var(--font-code);
+	font-size: 0.9375rem;
+	color: var(--foreground);
+}
+
+/* A confident title and a lead that reads as one with it. */
+.page-header h1 {
+	font-size: clamp(2rem, 1.55rem + 1.6vw, 2.625rem);
+	font-weight: 700;
+	letter-spacing: -0.04em;
+	line-height: 1.08;
+	margin-bottom: 1rem;
+}
+.description {
+	max-width: 40rem;
+	font-size: 1.125rem;
+	line-height: 1.6;
+}
+@media (max-width: 48rem) {
+	.description {
+		font-size: 1.0625rem;
+	}
+}
+
+/* Every page of a layout starts at the same column, whatever its content width. */
+.layout:not(.without-toc) .page-content {
+	width: 100%;
+}
+
+/* Tabs that scroll on narrow screens fade at the edge, so the overflow is visible. */
+@media (max-width: 63.999rem) {
+	.header-inner > .section-bar .section-links {
+		padding-inline-end: 2rem;
+		mask-image: linear-gradient(
+			to right,
+			#000 calc(100% - 2.5rem),
+			transparent
+		);
+	}
+}
+@media (max-width: 63.999rem) and (forced-colors: active) {
+	.header-inner > .section-bar .section-links {
+		mask-image: none;
+	}
+}
+
+/* Sidebar links read as live text, not disabled; the current page carries weight. */
+.sidebar a {
+	color: color-mix(in oklab, var(--foreground) 76%, var(--background));
+}
+.sidebar a[aria-current="page"] {
+	color: var(--foreground);
+	font-weight: 550;
+}
+
+/* The current page's sections sit under it while the side table of contents is hidden. */
+.nav-sections ul {
+	margin: 0.125rem 0 0.375rem 0.85rem;
+	padding-inline-start: 0.5rem;
+	border-inline-start: 1px solid var(--border);
+}
+.sidebar .nav-sections a {
+	min-height: 1.75rem;
+	padding-block: 0.25rem;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.sidebar .nav-sections a:hover,
+.sidebar .nav-sections a[aria-current="location"] {
+	color: var(--foreground);
+	background: transparent;
+}
+.sidebar .nav-sections a[aria-current="location"]::before {
+	content: "";
+	position: absolute;
+	inset-block: 0.3rem;
+	inset-inline-start: calc(-0.5rem - 1px);
+	width: 2px;
+	border-radius: 1px;
+	background: var(--foreground);
+}
+.nav-sections:empty {
+	display: none;
+}
+@media (min-width: 75.001rem) {
+	.nav-sections {
+		display: none;
+	}
+}
+@media (min-width: 48.001rem) and (max-width: 75rem) {
+	.layout:has(.nav-sections:not(:empty)) .mobile-toc {
+		display: none;
+	}
+}
+@media (max-width: 48rem) {
+	.sidebar .nav-sections a {
+		min-height: 44px;
+		display: flex;
+		align-items: center;
+	}
+}
+
+/* Wide reference pages start where guide pages do and grow to the right only. */
+.layout:not(.without-toc) main[data-layout="reference"] .page-content {
+	--reading-start: max(0px, (100% - 68ch) / 2);
+	width: min(var(--content-width), 100% - var(--reading-start));
+	margin-inline: var(--reading-start) 0;
 }

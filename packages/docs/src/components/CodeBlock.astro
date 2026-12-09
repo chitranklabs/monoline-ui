@@ -6,9 +6,16 @@ interface Props {
 	filename?: string
 	language?: string
 	highlights?: number[]
+	lineNumbers?: boolean
 }
 
-const { code, filename, language, highlights = [] } = Astro.props
+const {
+	code,
+	filename,
+	language,
+	highlights = [],
+	lineNumbers = false,
+} = Astro.props
 const lines = code.replace(/\n$/, "").split("\n")
 if (
 	highlights.some(
@@ -35,6 +42,7 @@ const highlighted = await highlightCodeLines(lines.join("\n"), language)
 		<pre
 			tabindex="0"
 			data-language={language}
+			data-line-numbers={lineNumbers ? "true" : undefined}
 		><code>{highlighted.map((line, index) => (
 			<Fragment><span class="docs-code-line" data-highlight={selected.has(index + 1) ? "true" : undefined} data-line={index + 1} set:html={line}></span>{index < lines.length - 1 ? "\n" : ""}</Fragment>
 		))}</code></pre>

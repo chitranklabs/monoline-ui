@@ -34,15 +34,25 @@ let restoreSidebarScroll = () => {}
 let saveSidebarScroll = () => {}
 if (sidebar) {
 	const storageKey = `monoline-docs-sidebar:${document.documentElement.dataset.base}:${sidebar.dataset.section}`
-	let saved = 0
+	let saved
 	try {
-		const value = Number(sessionStorage.getItem(storageKey))
-		if (Number.isFinite(value) && value >= 0) saved = value
+		const raw = sessionStorage.getItem(storageKey)
+		const value = Number(raw)
+		if (raw !== null && Number.isFinite(value) && value >= 0) saved = value
 	} catch {
 		/* Storage is optional. */
 	}
 	restoreSidebarScroll = () => {
-		;(sidebar.closest(".nav-dialog") ?? sidebar).scrollTop = saved
+		const scroller = sidebar.closest(".nav-dialog") ?? sidebar
+		// Keep the reader's sidebar position between pages, but never leave the
+		// current page out of view; reveal it without moving the window.
+		if (saved !== undefined) scroller.scrollTop = saved
+		const current = sidebar.querySelector('[aria-current="page"]')
+		if (!current || !scroller.clientHeight) return
+		const offset =
+			current.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+		if (offset < 0 || offset > scroller.clientHeight - current.offsetHeight * 2)
+			scroller.scrollTop += offset - scroller.clientHeight / 3
 	}
 	restoreSidebarScroll()
 	saveSidebarScroll = () => {
@@ -196,6 +206,13 @@ if (tocLinks.length) {
 	let frame = 0
 	let active = -1
 	let selectedByClick = -1
+	const sectionLinks = new Map(
+		[...document.querySelectorAll('.nav-sections a[href^="#"]')].map((link) => [
+			link.hash,
+			link,
+		])
+	)
+	let activeSection
 	const update = () => {
 		frame = 0
 		if (needsMeasure) {
@@ -225,6 +242,16 @@ if (tocLinks.length) {
 			tocLinks[active]?.removeAttribute("aria-current")
 			tocLinks[next]?.setAttribute("aria-current", "location")
 			active = next
+			// Sidebar sections list top-level headings only: mark the one containing this heading.
+			let section = next
+			while (section >= 0 && !sectionLinks.has(tocLinks[section].hash))
+				section -= 1
+			const target = sectionLinks.get(tocLinks[section]?.hash)
+			if (target !== activeSection) {
+				activeSection?.removeAttribute("aria-current")
+				target?.setAttribute("aria-current", "location")
+				activeSection = target
+			}
 		}
 	}
 	const schedule = () => {
@@ -396,3 +423,76 @@ document.querySelectorAll(".docs-preview-content").forEach((preview) => {
 	preview.addEventListener("auxclick", preventNavigation)
 	preview.addEventListener("submit", (event) => event.preventDefault())
 })
+
+// Browsers without speculation rules fetch a documentation page on hover or touch,
+// so the click loads it from cache.
+if (!HTMLScriptElement.supports?.("speculationrules")) {
+	const basePath = document.documentElement.dataset.base || "/"
+	const fetched = new Set([location.pathname])
+	const prefetch = (event) => {
+		const link = event.target.closest?.("a[href]")
+		if (!link || link.target || link.hasAttribute("download")) return
+		const url = new URL(link.href, location.href)
+		if (url.origin !== location.origin || !url.pathname.startsWith(basePath))
+			return
+		if (fetched.has(url.pathname)) return
+		fetched.add(url.pathname)
+		const hint = document.createElement("link")
+		hint.rel = "prefetch"
+		hint.href = url.pathname
+		document.head.append(hint)
+	}
+	document.addEventListener("pointerover", prefetch, { passive: true })
+	document.addEventListener("touchstart", prefetch, { passive: true })
+}
+
+// Search code loads on first intent (hover, focus, click or the shortcut), not with every page.
+const searchTrigger = document.querySelector(".search-trigger")
+if (
+	searchTrigger &&
+	document.querySelector(".search-dialog") &&
+	document.documentElement.classList.contains("has-dialog")
+) {
+	searchTrigger.hidden = false
+	const shortcut = searchTrigger.querySelector("kbd")
+	if (
+		shortcut &&
+		!/Mac|iPhone|iPad/.test(
+			navigator.userAgentData?.platform ?? navigator.platform ?? ""
+		)
+	)
+		shortcut.textContent = "Ctrl K"
+	let searchReady
+	let searchLoaded = false
+	const loadSearch = () =>
+		(searchReady ??= import(
+			`${document.documentElement.dataset.base}search.js`
+		).then((module) => module.setupSearch()))
+	const openSearch = () =>
+		loadSearch().then(
+			() => searchTrigger.click(),
+			() => {
+				searchReady = undefined
+				searchLoaded = false
+			}
+		)
+	searchTrigger.addEventListener("pointerenter", loadSearch, { once: true })
+	searchTrigger.addEventListener("focus", loadSearch, { once: true })
+	searchTrigger.addEventListener("click", (event) => {
+		if (searchLoaded) return
+		event.stopImmediatePropagation()
+		searchLoaded = true
+		openSearch()
+	})
+	document.addEventListener("keydown", (event) => {
+		if (
+			searchLoaded ||
+			!(event.metaKey || event.ctrlKey) ||
+			event.key.toLowerCase() !== "k"
+		)
+			return
+		event.preventDefault()
+		searchLoaded = true
+		openSearch()
+	})
+}

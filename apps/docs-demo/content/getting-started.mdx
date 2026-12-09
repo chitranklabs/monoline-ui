@@ -4,24 +4,48 @@ seoTitle: Create a documentation site
 description: Install Monoline Docs from npm, initialize a documentation site, preview Markdown pages locally, and build static output for your host.
 ---
 
+import Card from "@chitrank2050/monoline-docs/components/Card.astro"
+import CardGrid from "@chitrank2050/monoline-docs/components/CardGrid.astro"
 import FileTree from "@chitrank2050/monoline-docs/components/FileTree.astro"
+import LinkCard from "@chitrank2050/monoline-docs/components/LinkCard.astro"
+import PackageInstall from "@chitrank2050/monoline-docs/components/PackageInstall.astro"
 import Step from "@chitrank2050/monoline-docs/components/Step.astro"
 import Steps from "@chitrank2050/monoline-docs/components/Steps.astro"
 
 Use Node.js 24.14 or newer. Install Monoline Docs from npm in a new or existing project directory.
 
+<CardGrid columns={2}>
+	<Card
+		title="Content"
+		description="Markdown and MDX pages in content/. Each file becomes a page; headings become its table of contents."
+	/>
+	<Card
+		title="Configuration"
+		description="monoline-docs.yml sets the title, navigation, branding and deployment URLs. Unknown options fail the build."
+	/>
+	<Card
+		title="Preview"
+		description="npm run dev serves the site locally and rebuilds when content or assets change."
+	/>
+	<Card
+		title="Output"
+		description="npm run build writes static HTML, search and Markdown exports to dist for any static host."
+	/>
+</CardGrid>
+
 ## Create a site
 
 <Steps>
 <Step>
-Install the package in your project and initialize the site:
+Install the package in your project:
+
+<PackageInstall id="install-monoline-docs" name="@chitrank2050/monoline-docs" />
+
+Then initialize the site. With pnpm, use `pnpm exec` instead of `npx`.
 
 ```sh
-npm install @chitrank2050/monoline-docs
 npx monoline-docs init
 ```
-
-For pnpm, use `pnpm add @chitrank2050/monoline-docs` followed by `pnpm exec monoline-docs init`.
 
 </Step>
 <Step>
@@ -78,7 +102,25 @@ Your static site is written to `dist`. Deploy this directory to a static host; f
 
 ## Next steps
 
-- [Arrange the navigation](navigation.md).
-- [Add your branding](appearance.md).
-- [Use authoring components](components.mdx).
-- [Look up configuration options](configuration.md).
+<CardGrid columns={2}>
+	<LinkCard
+		title="Arrange the navigation"
+		description="Order pages, group sections and add header tabs."
+		href="/navigation"
+	/>
+	<LinkCard
+		title="Add your branding"
+		description="Set the logo, colors, fonts and theme defaults."
+		href="/appearance"
+	/>
+	<LinkCard
+		title="Use authoring components"
+		description="Steps, tabs, cards, tables and live previews in MDX."
+		href="/components"
+	/>
+	<LinkCard
+		title="Look up configuration"
+		description="Every option in monoline-docs.yml and its default."
+		href="/configuration"
+	/>
+</CardGrid>
