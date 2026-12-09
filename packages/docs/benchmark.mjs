@@ -72,12 +72,16 @@ try {
 		const outputBytes = await size(output)
 		const indexBytes = Buffer.byteLength(raw)
 		const shell = []
-		for (const name of ["theme.js", "client.js", "search.js"])
+		for (const name of ["theme.js", "client.js"])
 			shell.push(await readFile(join(output, name)))
 		const shellJsGzipBytes = shell.reduce(
 			(sum, script) => sum + gzipSync(script).length,
 			0
 		)
+		// Search code loads when a reader first opens search, not with every page.
+		const searchJsGzipBytes = gzipSync(
+			await readFile(join(output, "search.js"))
+		).length
 		assert(
 			outputBytes <= budgets[pages].output,
 			`${pages}-page output exceeded ${budgets[pages].output} bytes`
@@ -91,6 +95,10 @@ try {
 			"static shell JavaScript exceeded 6 KB gzip"
 		)
 		assert(
+			searchJsGzipBytes <= 4_000,
+			"on-demand search JavaScript exceeded 4 KB gzip"
+		)
+		assert(
 			p95(searches) <= 20,
 			"in-process search p95 exceeded 20 ms; rerun without concurrent workloads"
 		)
@@ -102,6 +110,7 @@ try {
 				indexBytes,
 				indexGzipBytes: gzipSync(raw).length,
 				shellJsGzipBytes,
+				searchJsGzipBytes,
 				parseMedianMs: median(parses),
 				parseP95Ms: p95(parses),
 				searchMedianMs: median(searches),

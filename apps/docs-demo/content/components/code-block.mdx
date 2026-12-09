@@ -81,12 +81,18 @@ The copy action copies raw source. Overflow is keyboard-scrollable. Without Java
 			default: "[]",
 			description: "One-based existing line numbers.",
 		},
+		{
+			name: "lineNumbers",
+			type: "boolean",
+			default: "false",
+			description: "Show a line-number gutter.",
+		},
 	]}
 />
 
 ## Behavior and accessibility
 
-The copy control copies source without line numbers. Code can be selected manually without JavaScript; long lines remain horizontally scrollable.
+The copy control copies source without line numbers. In plain Markdown, fence options such as `title="file.ts"`, `{2}` and `showLineNumbers` give the same result without importing the component. Code can be selected manually without JavaScript; long lines remain horizontally scrollable.
 
 ## Related
 

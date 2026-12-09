@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { spawnSync } from "node:child_process"
 import {
 	mkdir,
 	mkdtemp,
@@ -6,9 +7,10 @@ import {
 	readdir,
 	realpath,
 	rm,
+	utimes,
 	writeFile,
 } from "node:fs/promises"
-import { tmpdir } from "node:os"
+import { hostname, tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it, vi } from "vitest"
 
@@ -272,4 +274,92 @@ it("leaves output untouched if preparing replacement bytes fails", async () => {
 		manifest
 	)
 	expect(await readdir(root)).toEqual(["dist"])
+})
+
+async function staleLockFixture(owner: object | undefined) {
+	const root = await realpath(
+		await mkdtemp(join(tmpdir(), "docs-output-stale-"))
+	)
+	roots.push(root)
+	const output = join(root, "dist")
+	await publishFiles(
+		output,
+		new Map([
+			["a.html", "old-a"],
+			["stale.html", "old-stale"],
+		])
+	)
+	const lock = join(output, ".monoline-promotion")
+	await mkdir(lock)
+	if (owner) await writeFile(join(lock, "owner.json"), JSON.stringify(owner))
+	return { output, lock }
+}
+
+it("restores the last-good output from a lock whose build was killed, then publishes", async () => {
+	const dead = spawnSync(process.execPath, ["-e", ""]).pid
+	const { output, lock } = await staleLockFixture({
+		pid: dead,
+		host: hostname(),
+		startedAt: Date.now(),
+	})
+	// The killed build had swapped a.html, removed stale.html and added a page.
+	await writeFile(join(lock, "old-0"), "old-a")
+	await writeFile(join(lock, "old-1"), "old-stale")
+	await writeFile(
+		join(lock, "recovery.json"),
+		JSON.stringify({
+			output,
+			files: [
+				{ name: "a.html", backup: join(lock, "old-0") },
+				{ name: "stale.html", backup: join(lock, "old-1") },
+				{ name: "nested/new.html", backup: null },
+			],
+		})
+	)
+	await writeFile(join(output, "a.html"), "half-new")
+	await rm(join(output, "stale.html"))
+	await mkdir(join(output, "nested"))
+	await writeFile(join(output, "nested/new.html"), "partial")
+	// Fail the next promotion so its rollback exposes the recovered state.
+	failure.target = join(output, "a.html")
+	failure.armed = true
+	await expect(
+		publishFiles(output, new Map([["a.html", "next"]]))
+	).rejects.toThrow("Injected promotion failure")
+	expect(await readFile(join(output, "a.html"), "utf8")).toBe("old-a")
+	expect(await readFile(join(output, "stale.html"), "utf8")).toBe("old-stale")
+	await expect(readFile(join(output, "nested/new.html"))).rejects.toMatchObject(
+		{ code: "ENOENT" }
+	)
+	await publishFiles(output, new Map([["a.html", "next"]]))
+	expect(await readFile(join(output, "a.html"), "utf8")).toBe("next")
+	expect(
+		(await readdir(output)).filter((name) =>
+			name.startsWith(".monoline-promotion")
+		)
+	).toEqual([])
+})
+
+it("clears an ownerless lock once it is too old to belong to a running build", async () => {
+	const { output, lock } = await staleLockFixture(undefined)
+	await expect(
+		publishFiles(output, new Map([["a.html", "next"]]))
+	).rejects.toThrow("locked")
+	const old = new Date(Date.now() - 5 * 60_000)
+	await utimes(lock, old, old)
+	await publishFiles(output, new Map([["a.html", "next"]]))
+	expect(await readFile(join(output, "a.html"), "utf8")).toBe("next")
+})
+
+it("names the running owner and leaves its lock alone", async () => {
+	const { output, lock } = await staleLockFixture({
+		pid: process.pid,
+		host: hostname(),
+		startedAt: Date.now(),
+	})
+	await expect(
+		publishFiles(output, new Map([["a.html", "next"]]))
+	).rejects.toThrow(`locked by process ${process.pid}`)
+	expect(await readdir(lock)).toEqual(["owner.json"])
+	expect(await readFile(join(output, "a.html"), "utf8")).toBe("old-a")
 })

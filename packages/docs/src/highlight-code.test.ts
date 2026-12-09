@@ -1,7 +1,11 @@
 // @vitest-environment node
 import { expect, it } from "vitest"
 
-import { highlightCodeBlock, highlightCodeLines } from "./highlight-code"
+import {
+	highlightCodeBlock,
+	highlightCodeLines,
+	parseCodeFenceMeta,
+} from "./highlight-code"
 
 function toText(node: {
 	type: string
@@ -56,3 +60,32 @@ it.each(["unknown", "constructor", "__proto__"])(
 		).toEqual(["&lt;script&gt;&quot;unsafe&quot;&lt;/script&gt;"])
 	}
 )
+
+it("reads fence titles, line highlights and opt-in line numbers", async () => {
+	expect(
+		parseCodeFenceMeta('title="astro.config.ts" {1,3-4} showLineNumbers')
+	).toEqual({
+		title: "astro.config.ts",
+		highlights: new Set([1, 3, 4]),
+		lineNumbers: true,
+	})
+	expect(parseCodeFenceMeta("")).toEqual({
+		title: undefined,
+		highlights: new Set(),
+		lineNumbers: false,
+	})
+	const plain = JSON.stringify(await highlightCodeBlock("a\nb\n", "js"))
+	expect(plain).not.toContain("data-line-numbers")
+	expect(plain).not.toContain("docs-code-filename")
+	const source = "const a = 1\nconst b = 2\n"
+	const tree = await highlightCodeBlock(
+		source,
+		"js",
+		"title='demo.js' {2} showLineNumbers"
+	)
+	const json = JSON.stringify(tree)
+	expect(json).toContain('"docs-code-filename"')
+	expect(json).toContain('"data-line-numbers":"true"')
+	expect(json).toContain('"data-line":2,"data-highlight":"true"')
+	expect(toText(tree)).toBe(`demo.js${source}`)
+})

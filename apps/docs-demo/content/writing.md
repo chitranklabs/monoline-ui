@@ -88,6 +88,28 @@ work at both `/` and a deployment subpath.
 Set `draft: true` to exclude a page from production builds. Remove references to
 that draft from configured navigation and published pages before building.
 
+## Code blocks
+
+Fenced code is highlighted at build time and gets a copy button. Add options after
+the language to show a filename, mark lines or number long examples:
+
+````markdown
+```ts title="docs.config.ts" {2} showLineNumbers
+export default {
+	title: "My docs",
+}
+```
+````
+
+```ts title="docs.config.ts" {2} showLineNumbers
+export default {
+	title: "My docs",
+}
+```
+
+`title="…"` adds a filename header, `{2}` or `{1,3-5}` highlights lines, and
+`showLineNumbers` adds a line-number gutter. Line numbers are off by default.
+
 ## Callouts
 
 Use a blockquote with an uppercase marker on its first line. Supported markers are `NOTE`, `TIP`, `WARNING`, and `CAUTION`.
