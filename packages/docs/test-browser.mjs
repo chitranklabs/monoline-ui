@@ -77,7 +77,7 @@ try {
 	)
 	await writeFile(
 		join(content, "api.md"),
-		"---\ntitle: API reference\n---\n## Methods\nRead the [installation guide](/guide/install#installation).\n"
+		`---\ntitle: API reference\n---\n## Methods\nRead the [installation guide](/guide/install#installation).\n\n${"Choose (`--no-optional-packages`), or `--dry-run`, before a build. ".repeat(12)}\n\n- Nested\n  - Options\n    - Set \`--no-optional-packages\`.\n\nRun \`example-cli build --config ./configuration/production.yml --output ./generated/documentation\` to finish.\n`
 	)
 	let componentSource = await readFile(
 		new URL("./fixtures/browser/components.mdx", import.meta.url),
@@ -504,6 +504,14 @@ try {
 		await expect(
 			page.locator("h2#installation .heading-anchor")
 		).toHaveAttribute("href", "#installation")
+		const lastSection = page.locator(".toc a").last()
+		await lastSection.click()
+		await expect(lastSection).toHaveAttribute("aria-current", "location")
+		await page.goBack()
+		await expect(page).toHaveURL(/#installation$/)
+		await expect(
+			page.locator('.toc [aria-current="location"]')
+		).toHaveAttribute("href", "#installation")
 		await expect(page.locator(".callout")).toContainText(
 			"Keep your configuration safe."
 		)
@@ -547,6 +555,12 @@ try {
 		await expect(
 			page.getByRole("status").filter({ hasText: "No results" })
 		).toBeVisible()
+		await page.locator(".search-help").click()
+		await expect(page.getByRole("dialog")).toBeVisible()
+		await page.mouse.click(5, page.viewportSize().height - 5)
+		await expect(page.getByRole("dialog")).not.toBeVisible()
+		await expect(search).toBeFocused()
+		await search.click()
 		await input.press("Escape")
 		await expect(page.getByRole("dialog")).not.toBeVisible()
 		await expect(search).toBeFocused()
@@ -792,6 +806,26 @@ try {
 					)
 			}
 		}
+		const readingUrl = page.url()
+		await page.goto(`${origin}${base}api${cleanUrls ? "" : "/"}`)
+		for (const width of [320, 390]) {
+			await page.setViewportSize({ width, height: 812 })
+			const { split, long, overflow } = await page.evaluate(() => {
+				const codes = [...document.querySelectorAll("article :not(pre) > code")]
+				const lines = (code) => code.getClientRects().length
+				const command = (code) => code.textContent.includes(" ")
+				return {
+					split: codes.filter((code) => !command(code) && lines(code) > 1)
+						.length,
+					long: codes.filter(command).map(lines),
+					overflow: document.documentElement.scrollWidth > innerWidth,
+				}
+			})
+			assert.equal(split, 0, `${width}px: options must not split across lines`)
+			assert(long[0] > 1, `${width}px: long commands must wrap`)
+			assert.equal(overflow, false, `${width}px: no sideways page scroll`)
+		}
+		await page.goto(readingUrl)
 		await page.setViewportSize({ width: 375, height: 812 })
 		const mobileContents = page.locator(".mobile-toc")
 		await mobileContents.locator("summary").click()

@@ -100,6 +100,14 @@ it("preserves reference links inside callouts", async () => {
 	expect(output.html).toContain('src="https://example.com/diagram.svg"')
 })
 
+it("marks only short single-word inline code to stay on one line", async () => {
+	const { html } = await render(
+		"`--no-optional` `--port 4321` `--an-option-name-that-is-far-too-long`\n\n```\n--block\n```"
+	)
+	expect(html).toMatch(/<code data-nowrap(="")?>--no-optional<\/code>/)
+	expect(html.match(/data-nowrap/g)).toHaveLength(1)
+})
+
 it("distinguishes single-line and multiline code for stable copy placement", async () => {
 	const { html } = await render(
 		"```js\nconst one = 1\n```\n\n```js\nconst one = 1\nconst two = 2\n```"

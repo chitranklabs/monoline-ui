@@ -279,6 +279,10 @@ if (tocLinks.length) {
 	}
 	addEventListener("wheel", resumeTracking, { passive: true })
 	addEventListener("touchmove", resumeTracking, { passive: true })
+	// Back and Forward leave the clicked section; the click itself matches the hash.
+	addEventListener("popstate", () => {
+		if (tocLinks[selectedByClick]?.hash !== location.hash) resumeTracking()
+	})
 	addEventListener("keydown", (event) => {
 		if (
 			[

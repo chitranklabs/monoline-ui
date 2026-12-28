@@ -888,6 +888,12 @@ article {
 	padding: 0.1em 0.3em;
 	border-radius: 0.2rem;
 }
+/* Below 20rem (zoomed or enlarged text) even short code may need to wrap. */
+@media (min-width: 20rem) {
+	article code[data-nowrap] {
+		white-space: nowrap;
+	}
+}
 :where(article)
 	:where(blockquote):not(
 		:where(

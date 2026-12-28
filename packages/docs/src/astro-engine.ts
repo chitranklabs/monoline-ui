@@ -498,6 +498,18 @@ export async function buildAstroSite(
 									},
 								},
 								{
+									// Browsers break after hyphens. Keep one short word, such as an
+									// option name, whole. Block code holds line elements, not text.
+									filter: ["code"],
+									visit(node, context) {
+										if (
+											node.children[0]?.type === "text" &&
+											/^[!-~]{1,24}$/.test(context.textContent(node))
+										)
+											context.setProperty(node, "data-nowrap", "")
+									},
+								},
+								{
 									filter: ["table"],
 									visit(node, context) {
 										context.setProperty(node, "tabIndex", 0)
