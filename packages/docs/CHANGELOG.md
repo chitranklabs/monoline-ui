@@ -1,5 +1,14 @@
 # @chitrank2050/monoline-docs
 
+## 0.4.1
+
+### Patch Changes
+
+- 2096856: Keep short inline code, such as a command-line option name, on one line instead of splitting it after a hyphen on narrow screens. Longer names and commands still wrap.
+- 2096856: Close the search dialog when a reader clicks or taps outside it, and return focus to the element that had it before search opened.
+- 2096856: Rank search results by how well they match: an exact page title first, then matches at the start of a word, then matches inside a word, so searching for "install" no longer lists an uninstall page above the install page.
+- 2096856: Mark the section being read in "On this page" after Back or Forward instead of keeping the last clicked entry highlighted.
+
 ## 0.4.0
 
 ### Minor Changes
