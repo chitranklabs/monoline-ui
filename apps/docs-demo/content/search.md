@@ -8,8 +8,8 @@ order: 5
 ## Search the site
 
 Use Search in the header, then type words from a page title, section heading,
-or article. Results link directly to the relevant page or heading. Press Escape
-or choose Close to return to the page.
+or article. Results link directly to the relevant page or heading. Press Escape,
+choose Close or click outside the dialog to return to the page.
 
 Search runs in your browser using `search-index.json`, generated with the site.
 No search account, API key, or separate server is needed. The index loads when
@@ -18,12 +18,13 @@ you open search, so normal page reading does not fetch it.
 ## What matches
 
 Matching is case-insensitive and supports partial words. Every query word must
-occur somewhere in an entry's page title, heading, or section text. Title matches
-rank above heading matches, which rank above body-only matches.
+occur somewhere in an entry's page title, heading, or section text. A page whose
+title is exactly the query comes first. Matches at the start of a word rank above
+matches inside one, so "install" finds Install before Uninstall. Within each group,
+title matches rank above heading matches, which rank above body-only matches.
 
 Small typos still match: one wrong letter in words of four or more characters,
-two in words of eight or more. An exact match scores higher than a corrected one
-in the same title, heading or text. Indexes over 1,500 entries correct titles
+two in words of eight or more. Exact matches rank above corrected ones. Indexes over 1,500 entries correct titles
 and headings only. Up to three matching sections of a page appear together under
 it, and Enter opens the first result.
 

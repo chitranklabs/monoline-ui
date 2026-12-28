@@ -44,11 +44,21 @@ function fuzzy(list, term) {
 	)
 }
 
+/** 12 when the term starts a word in the text, 1 when it only occurs inside one, else 0. */
+function strength(text, term) {
+	let at = text.indexOf(term)
+	if (at < 0) return 0
+	for (; at >= 0; at = text.indexOf(term, at + 1))
+		if (!at || !/[\p{L}\p{N}]/u.test(text[at - 1])) return 12
+	return 1
+}
+
 export function searchEntries(entries, query, scope = "all") {
 	const terms = [
 		...new Set(normalize(query).trim().split(/\s+/).filter(Boolean)),
 	]
 	if (!terms.length) return []
+	const phrase = normalize(query).trim()
 	// Typo matching in body text is the slow path; keep large indexes responsive.
 	const fuzzyBody = entries.length <= 1500
 	// ponytail: linear scan suits small docs sites; use a dedicated index when measured search latency warrants it.
@@ -65,13 +75,16 @@ export function searchEntries(entries, query, scope = "all") {
 				cache.set(entry, cached)
 			}
 			const { title, heading, body } = cached
-			let score = 0
+			// An exact title leads every other match.
+			let score = title.trim() === phrase ? 1e6 : 0
 			for (const term of terms) {
-				// Exact substring matches always outrank typo-tolerant ones.
+				// Field weights total 11, so for each term any word start (12) outranks every
+				// match inside a word, which in turn outranks typo-tolerant ones.
 				let points =
-					(title.includes(term) ? 6 : 0) +
-					(heading.includes(term) ? 4 : 0) +
-					(body.includes(term) ? 1 : 0)
+					12 *
+					(6 * strength(title, term) +
+						4 * strength(heading, term) +
+						strength(body, term))
 				if (!points) {
 					cached.words ??= {
 						title: words(title),
@@ -131,6 +144,7 @@ export function setupSearch(root = document) {
 	let scope = "all"
 	let entries
 	let loading
+	let opener
 	const recentKey = `monoline:recent-searches:${dialog.dataset.index}`
 	function recent() {
 		try {
@@ -272,6 +286,7 @@ export function setupSearch(root = document) {
 	trigger.addEventListener("click", async () => {
 		if (dialog.open) return
 		root.querySelector(".nav-dialog[open]")?.close()
+		opener = root.activeElement
 		dialog.showModal()
 		input.focus()
 		if (entries) return render()
@@ -316,7 +331,26 @@ export function setupSearch(root = document) {
 	dialog
 		.querySelector(".search-close")
 		.addEventListener("click", () => dialog.close())
-	dialog.addEventListener("close", () => trigger.focus())
+	dialog.addEventListener("close", () =>
+		(opener && opener !== root.body ? opener : trigger).focus({
+			preventScroll: true,
+		})
+	)
+	// A backdrop press targets the dialog itself, as do its border and gaps, so compare
+	// positions. Both press and release must be outside: text selections may end there.
+	const isOutside = (event) => {
+		if (event.target !== dialog) return false
+		const { left, right, top, bottom } = dialog.getBoundingClientRect()
+		const { clientX: x, clientY: y } = event
+		return x < left || x > right || y < top || y > bottom
+	}
+	let pressedOutside = false
+	dialog.addEventListener("pointerdown", (event) => {
+		pressedOutside = isOutside(event)
+	})
+	dialog.addEventListener("click", (event) => {
+		if (pressedOutside && isOutside(event)) dialog.close()
+	})
 	results.addEventListener("click", (event) => {
 		if (event.target.closest("a")) dialog.close()
 	})

@@ -51,6 +51,77 @@ it("ranks titles and headings, matches all terms, and handles empty/unicode quer
 	).toHaveLength(1)
 })
 
+it("ranks an exact title, then word starts, then matches inside a word, then typos", () => {
+	const { searchEntries } = run()
+	const page = (title: string, text = "", heading = "") => ({
+		title,
+		heading,
+		text,
+		url: `/${title.toLowerCase().replaceAll(" ", "-")}/`,
+	})
+	const pages = [
+		page("A reinstall guide", "", "Reinstall"),
+		page("Installing plugins and install options", "Install", "Install"),
+		page("Notes", "How to install"),
+		page("Instal"),
+		page("Uninstall", "Undo the install"),
+		page("Install"),
+	]
+	expect(
+		searchEntries(pages, "install").map(
+			(entry: { title: string }) => entry.title
+		)
+	).toEqual([
+		"Install",
+		"Installing plugins and install options",
+		"Uninstall",
+		"Notes",
+		"A reinstall guide",
+		"Instal",
+	])
+	// Punctuation starts a word, so an option is found with or without its dashes.
+	const options = [page("Reconfig"), page("Flags", "Pass --config <path>")]
+	for (const query of ["config", "--config"])
+		expect(searchEntries(options, query)[0].title).toBe("Flags")
+})
+
+it("closes on a press outside the dialog only, returning focus to where it was", () => {
+	vi.stubGlobal(
+		"fetch",
+		vi.fn().mockResolvedValue({ ok: true, json: async () => entries })
+	)
+	const { dialog, input, trigger } = mount()
+	document.body.insertAdjacentHTML("beforeend", '<a href="#x">Link</a>')
+	const link = document.querySelector<HTMLAnchorElement>('a[href="#x"]')!
+	vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue({
+		left: 100,
+		right: 300,
+		top: 100,
+		bottom: 300,
+	} as DOMRect)
+	const fire = (target: Element, type: string, at: number) =>
+		target.dispatchEvent(
+			new MouseEvent(type, { bubbles: true, clientX: at, clientY: at })
+		)
+	link.focus()
+	trigger.click()
+	expect(document.activeElement).toBe(input)
+	// Inside a child, and on the dialog's own padding or border.
+	for (const target of [input, dialog]) {
+		fire(target, "pointerdown", 150)
+		fire(target, "click", 150)
+		expect(dialog.open).toBe(true)
+	}
+	// Selecting text and releasing outside reports a click on the dialog.
+	fire(input, "pointerdown", 150)
+	fire(dialog, "click", 50)
+	expect(dialog.open).toBe(true)
+	fire(dialog, "pointerdown", 50)
+	fire(dialog, "click", 50)
+	expect(dialog.open).toBe(false)
+	expect(document.activeElement).toBe(link)
+})
+
 it("closes on the first Escape even when the search input has a query", () => {
 	vi.stubGlobal(
 		"fetch",

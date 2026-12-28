@@ -220,4 +220,21 @@ it("selects the last section at the end, honors TOC clicks, and resumes on scrol
 	expect(
 		document.querySelector('.toc [aria-current="location"]')?.textContent
 	).toBe("Last")
+	// Back to another section drops the clicked one; a matching hash keeps it.
+	const link = document.querySelector<HTMLAnchorElement>(
+		'.toc a[href="#middle"]'
+	)!
+	for (const [hash, expected] of [
+		["#middle", "Middle"],
+		["#first", "Last"],
+	]) {
+		link.click()
+		callbacks.at(-1)!(0)
+		vi.stubGlobal("location", { hash })
+		window.dispatchEvent(new PopStateEvent("popstate"))
+		callbacks.at(-1)!(0)
+		expect(
+			document.querySelector('.toc [aria-current="location"]')?.textContent
+		).toBe(expected)
+	}
 })
