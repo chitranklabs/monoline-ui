@@ -59,7 +59,7 @@
 		"LICENSE"
 	],
 	"engines": {
-		"node": ">=24.14.0"
+		"node": ">=26.15.1"
 	},
 	"dependencies": {
 		"@astrojs/markdown-satteri": "0.4.10",
