@@ -59,25 +59,25 @@
 		"LICENSE"
 	],
 	"engines": {
-		"node": ">=24.14.0"
+		"node": ">=24.24.0"
 	},
 	"dependencies": {
-		"@astrojs/markdown-satteri": "0.4.10",
-		"@astrojs/mdx": "8.1.6",
-		"@astrojs/react": "7.1.9",
-		"astro": "7.4.14",
-		"js-yaml": "5.5.0",
-		"markdown-it": "15.0.3",
+		"@astrojs/markdown-satteri": "0.5.1",
+		"@astrojs/mdx": "8.2.1",
+		"@astrojs/react": "7.1.13",
+		"astro": "7.5.8",
+		"js-yaml": "5.7.0",
+		"markdown-it": "15.3.0",
 		"parse5": "8.0.1",
 		"prismjs": "1.30.0"
 	},
 	"devDependencies": {
 		"@types/prismjs": "1.26.6",
-		"ajv": "8.20.0"
+		"ajv": "8.21.0"
 	},
 	"peerDependencies": {
-		"react": "^19.0.0",
-		"react-dom": "^19.0.0"
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1"
 	},
 	"peerDependenciesMeta": {
 		"react": {
