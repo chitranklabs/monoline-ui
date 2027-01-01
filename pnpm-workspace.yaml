@@ -39,4 +39,4 @@ overrides:
   launch-editor: ">=2.14.2"
   vite@^8: "^8.4.0"
   zod@^4: "^4.6.6"
-  minimatch@^10: "^11.0.10"
+  minimatch@^10: "^11.0.33"
